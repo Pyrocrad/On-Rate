@@ -71,8 +71,10 @@ public class RaidPointsReader
 	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RaidPointsReader.class);
 	private static final String RAID_COMPLETE_MESSAGE_COX = "Congratulations - your raid is complete!";
 	private static final String RAID_COMPLETE_MESSAGE_TOA = "Challenge complete: The Wardens.";
-	/** The Fractured Archive's completion count message. */
-	static final String RAID_COMPLETE_MESSAGE_TFA = "Your The Fractured Archive completion count is";
+	/** The Fractured Archive's completion count message, as the game sends it ("... count is: 130."). */
+	static final String RAID_COMPLETE_MESSAGE_TFA = "Your completed Fractured Archive count is";
+	/** The wording On Rate 1.10 and earlier expected; still accepted, in case the game uses it too. */
+	static final String RAID_COMPLETE_MESSAGE_TFA_OLD = "Your The Fractured Archive completion count is";
 	private static final String TOA_EVENT_NAMESPACE = "tombs-of-amascut";
 	private static final String TOA_EVENT_NAME_POINTS = "raidCompletedPoints";
 
@@ -173,7 +175,7 @@ public class RaidPointsReader
 		{
 			return;
 		}
-		if (message.startsWith(RAID_COMPLETE_MESSAGE_TFA))
+		if (message.startsWith(RAID_COMPLETE_MESSAGE_TFA) || message.startsWith(RAID_COMPLETE_MESSAGE_TFA_OLD))
 		{
 			saveFracturedRaid();
 			return;

@@ -51,7 +51,7 @@ public class FracturedArchiveUpdateTest
 	private void raid(int team, long when)
 	{
 		around = team;
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>" + (++kc) + "</col>.", when);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>" + (++kc) + "</col>.", when);
 	}
 
 	private static double before(int team)
@@ -157,11 +157,11 @@ public class FracturedArchiveUpdateTest
 	{
 		around = 2;
 		// completed just before the update; its damage share is read just after: still a raid from before
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>1</col>.", CHANGE - 500);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>1</col>.", CHANGE - 500);
 		tracker.onRaidRecord(RaidRecord.fractured(0, 0, 420), CHANGE + 500);
 		// the damage share read just before the update, the completion message just after: a raid since
 		tracker.onRaidRecord(RaidRecord.fractured(0, 0, 420), CHANGE + 600_000 - 500);
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>2</col>.", CHANGE + 600_000 + 500);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>2</col>.", CHANGE + 600_000 + 500);
 		List<RaidRecord> raids = tracker.raidRecords(TFA);
 		assertEquals(2, raids.size());
 		assertEquals(420, raids.get(0).getContribution(), 0);

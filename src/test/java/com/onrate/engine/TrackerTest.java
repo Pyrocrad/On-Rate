@@ -1494,16 +1494,16 @@ public class TrackerTest
 		int[] around = {0};
 		tracker.setTeamSizeDetector(() -> around[0]);
 		long t = AFTER_TFA_CHANGE;
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>10</col>.", t);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>10</col>.", t);
 		assertEquals(10 / 34.0 * 5 / 15, row(tracker.stats("The Fractured Archive", duo), "Rondache").getExpected(), 1e-12);
 
 		// four players around you: 1 in 10.5 for the team, a quarter each
 		around[0] = 4;
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>11</col>.", t + 60_000);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>11</col>.", t + 60_000);
 		// eight players, and you did 210 of the 700 with one death (a death takes 10% of 700 / 8)
 		around[0] = 8;
 		tracker.onRaidRecord(RaidRecord.fractured(0, 1, 210), t + 600_000);
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>12</col>.", t + 601_000);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>12</col>.", t + 601_000);
 		List<RaidRecord> raids = tracker.raidRecords("The Fractured Archive");
 		assertEquals(2, raids.size());
 		double four = 1 / 10.5 / 4;
@@ -1526,8 +1526,8 @@ public class TrackerTest
 		RaidSettings duo = raid -> "fractured".equals(raid) ? RaidChance.tfaEven(2, 0, RaidChance.TFA_BASE_CHANCE) : 0;
 		tracker.setTeamSizeDetector(() -> 4);
 		// the last raid before the update and the first one after it, both in a team of four
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>1</col>.", RaidChance.TFA_CHANGE_MILLIS - 60_000);
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>2</col>.", AFTER_TFA_CHANGE);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>1</col>.", RaidChance.TFA_CHANGE_MILLIS - 60_000);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>2</col>.", AFTER_TFA_CHANGE);
 		List<RaidRecord> raids = tracker.raidRecords("The Fractured Archive");
 		assertEquals(2, raids.size());
 		double before = 1.08 / 14 / 4;
@@ -1556,9 +1556,53 @@ public class TrackerTest
 	}
 
 	@Test
+	public void fracturedArchiveEndOfRaidMessagesAsTheGameSendsThem()
+	{
+		// the three lines at the end of a raid, from a player's screenshot (December 2026)
+		tracker.setTeamSizeDetector(() -> 3);
+		long t = AFTER_TFA_CHANGE;
+		tracker.onChatMessage("Challenge complete: Ocellus. Duration: <col=ef1020>7:42.60</col>. Total: <col=ef1020>17:51.00</col> (new personal best)", t);
+		tracker.onChatMessage("The Fractured Archive: Total completion time: <col=ef1020>17:51.00</col>. Personal best: 16:52.20", t + 10);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ef1020>130</col>.", t + 20);
+		List<HistoryRow> history = tracker.history("The Fractured Archive");
+		assertEquals(1, history.size());
+		List<RaidRecord> raids = tracker.raidRecords("The Fractured Archive");
+		assertEquals(1, raids.size());
+		RaidRecord raid = raids.get(0);
+		assertEquals("Normal", raid.getPart());
+		assertEquals(130, raid.getKc());
+		assertEquals(3, raid.getTeamSize());
+		// the whole run's time, not the Ocellus fight's
+		assertEquals(17 * 60_000 + 51_000, raid.getDurationMillis());
+		assertEquals(1 / 12.5 / 3, history.get(0).getPurpleChance(), 1e-12);
+	}
+
+	@Test
+	public void fracturedArchiveOldWordingStillCounts()
+	{
+		tracker.setTeamSizeDetector(() -> 2);
+		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>5</col>.", AFTER_TFA_CHANGE);
+		assertEquals(1, tracker.raidRecords("The Fractured Archive").size());
+	}
+
+	@Test
+	public void archivistsFolioDropsOnlyWhileYouDontOwnOne()
+	{
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>165</col>.", AFTER_TFA_CHANGE);
+		RowStats none = row(tracker.stats("The Fractured Archive", RAIDS), "Archivist's folio (inert)");
+		assertEquals(1, none.getCap());
+		assertEquals(1 - Math.exp(-11), none.getChanceAtLeastOne(), 1e-12);
+		tracker.onLoot("The Fractured Archive", 1, Collections.singletonList(new Tracker.LootItem("Archivist's folio (inert)", 1)), AFTER_TFA_CHANGE + 60_000);
+		RowStats one = row(tracker.stats("The Fractured Archive", RAIDS), "Archivist's folio (inert)");
+		// one is all there is to get: "have it", not 1 of 11 expected
+		assertEquals(1, one.getReceived());
+		assertTrue(one.isComplete());
+	}
+
+	@Test
 	public void fracturedArchiveFragmentsRollOneInFourteenARaid()
 	{
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>28</col>.", AFTER_TFA_CHANGE);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>28</col>.", AFTER_TFA_CHANGE);
 		RowStats fragments = row(tracker.stats("The Fractured Archive", RAIDS), "Elemental fragments");
 		assertEquals(1 / 14.0, fragments.getRate(), 1e-12);
 		assertEquals(2.0, fragments.getExpected(), 1e-12);
@@ -1572,7 +1616,7 @@ public class TrackerTest
 		int[] around = {0};
 		tracker.setTeamSizeDetector(() -> around[0]);
 		// raids where On Rate couldn't count the team use the setting: a duo, 1 in 28 each
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>10</col>.", now);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>10</col>.", now);
 		BossStats before = tracker.stats("The Fractured Archive", duo);
 		assertEquals(10, before.getKillCount());
 		assertEquals(10 / 28.0 * 5 / 15, row(before, "Rondache").getExpected(), 1e-12);
@@ -1580,7 +1624,7 @@ public class TrackerTest
 
 		// a raid with four players around you: x1.08 for the team, a quarter each
 		around[0] = 4;
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>11</col>.", now + 60_000);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>11</col>.", now + 60_000);
 		List<RaidRecord> raids = tracker.raidRecords("The Fractured Archive");
 		assertEquals(1, raids.size());
 		assertEquals(4, raids.get(0).getTeamSize());
@@ -1602,9 +1646,9 @@ public class TrackerTest
 		// the damage share first, then the completion message
 		assertNull(tracker.onRaidRecord(RaidRecord.fractured(0, 0, 420), now));
 		assertEquals("The Fractured Archive",
-			tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>1</col>.", now + 1_000));
+			tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>1</col>.", now + 1_000));
 		// the completion message first, then the damage share with a death
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>2</col>.", now + 600_000);
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>2</col>.", now + 600_000);
 		assertEquals("The Fractured Archive", tracker.onRaidRecord(RaidRecord.fractured(0, 1, 280), now + 601_000));
 		List<RaidRecord> raids = tracker.raidRecords("The Fractured Archive");
 		assertEquals(2, raids.size());

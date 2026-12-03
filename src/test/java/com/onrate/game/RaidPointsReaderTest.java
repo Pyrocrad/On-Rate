@@ -484,8 +484,8 @@ public class RaidPointsReaderTest
 
 	private void archiveDone(int kc)
 	{
-		chat(ChatMessageType.GAMEMESSAGE, "Your The Fractured Archive completion count is: <col=ff0000>" + kc + "</col>.");
-		tracker.onChatMessage("Your The Fractured Archive completion count is: <col=ff0000>" + kc + "</col>.", System.currentTimeMillis());
+		chat(ChatMessageType.GAMEMESSAGE, "Your completed Fractured Archive count is: <col=ff0000>" + kc + "</col>.");
+		tracker.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>" + kc + "</col>.", System.currentTimeMillis());
 	}
 
 	@Test
