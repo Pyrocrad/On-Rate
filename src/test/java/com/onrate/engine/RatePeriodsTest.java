@@ -108,13 +108,13 @@ public class RatePeriodsTest
 	}
 
 	@Test
-	public void theOverviewCountsOnlyTheKillsOnRateSaw()
+	public void theOverviewLeavesTheDropOutUntilTheKillCountsAreIn()
 	{
 		playExample();
 		RowStats row = accountRow();
 		assertNotNull(row);
-		// Belle's folly: the 64 kills since November at 1/75, none of them gave one; the rest of the boss uses every kill
-		assertEquals(64 / 75.0 + OTHERS, row.getExpected(), 1e-9);
+		// Belle's folly is left out (nothing expected, its 4 not counted); the rest of the boss uses every kill
+		assertEquals(OTHERS, row.getExpected(), 1e-9);
 		assertEquals(0, row.getReceived());
 	}
 
@@ -170,12 +170,12 @@ public class RatePeriodsTest
 		{
 			kill(kc, day("2026-08-01") + kc * 60_000L);
 		}
-		List<RatePeriods.ChangeInfo> changes = tracker.rateChanges(BOSS);
+		List<RatePeriods.Change> changes = tracker.rateChanges(BOSS);
 		assertEquals(2, changes.size());
-		assertEquals("2026-02-04", changes.get(0).day());
-		assertNull(changes.get(0).seenKc());
-		assertEquals(Integer.valueOf(200), changes.get(1).seenKc());
-		assertEquals(100, changes.get(1).olderKills());
+		assertEquals("2026-02-04", changes.get(0).day);
+		assertNull(changes.get(0).seenKc);
+		assertEquals(Integer.valueOf(200), changes.get(1).seenKc);
+		assertEquals(100, changes.get(1).olderKills);
 		BossStats low = tracker.stats(BOSS, RAIDS);
 		// the 100 older kills: 1/400 or 1/256 (4 Feb unknown); June at 1/256, August at 1/75
 		assertEquals(100 / 400.0 + 100 / 256.0 + 100 / 75.0, belle(low).getExpected(), 1e-9);
@@ -200,8 +200,8 @@ public class RatePeriodsTest
 		Tracker loaded = new Tracker(Bundled.catalog(gson));
 		loaded.setSettings(RAIDS);
 		loaded.setState(gson.fromJson(gson.toJson(tracker.getState()), TrackerState.class));
-		List<RatePeriods.ChangeInfo> changes = loaded.rateChanges(BOSS);
-		assertEquals(Integer.valueOf(600), changes.get(0).estimate());
-		assertEquals(Integer.valueOf(1150), changes.get(1).estimate());
+		List<RatePeriods.Change> changes = loaded.rateChanges(BOSS);
+		assertEquals(Integer.valueOf(600), changes.get(0).estimate);
+		assertEquals(Integer.valueOf(1150), changes.get(1).estimate);
 	}
 }

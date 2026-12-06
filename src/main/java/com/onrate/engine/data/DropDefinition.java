@@ -70,28 +70,7 @@ public class DropDefinition
 	/** One earlier rate of a drop: the rate and the day (yyyy-MM-dd, UTC) the update ended it. */
 	public static final class OldRate
 	{
-		private String rate;
-		private String until;
-
-		public OldRate()
-		{
-		}
-
-		public OldRate(String rate, String until)
-		{
-			this.rate = rate;
-			this.until = until;
-		}
-
-		public String rate()
-		{
-			return rate;
-		}
-
-		public String until()
-		{
-			return until;
-		}
+		public String rate, until;
 	}
 
 	public DropDefinition()
@@ -194,13 +173,7 @@ public class DropDefinition
 	 */
 	public List<OldRate> oldRates()
 	{
-		return oldRates == null ? Collections.emptyList() : Collections.unmodifiableList(oldRates);
-	}
-
-	/** For tests: sets the earlier rates. */
-	public void oldRates(List<OldRate> rates)
-	{
-		this.oldRates = rates;
+		return oldRates == null ? Collections.emptyList() : oldRates;
 	}
 
 	public boolean hasLevelRates()

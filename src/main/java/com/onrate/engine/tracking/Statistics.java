@@ -359,41 +359,30 @@ final class Statistics
 	 */
 	boolean rateRangeOpen(String bossName)
 	{
-		BossDefinition boss = catalog.byName(bossName);
-		if (boss == null || boss.hasParts() || boss.isDelve() || boss.getWaves() > 0)
-		{
-			return false;
-		}
-		BossProgress progress = ctx.state().peek(boss.getName());
-		if (progress == null || boss.getDrops().stream().noneMatch(RatePeriods::changed))
-		{
-			return false;
-		}
-		int kc = currentKc(boss);
-		for (DropDefinition drop : boss.getDrops())
-		{
-			if (counts(boss, drop, progress) && RatePeriods.open(drop, progress, kc))
-			{
-				return true;
-			}
-		}
-		return false;
+		return rateChanges(bossName).stream().anyMatch(c -> c.open() && c.olderKills > 0);
 	}
 
-	/** The rate changes of this boss's drops (see {@link RatePeriods#infos}); empty for most bosses. */
-	List<RatePeriods.ChangeInfo> rateChanges(String bossName)
+	/** The rate changes of this boss's counted drops, oldest first per drop; empty for most bosses. */
+	List<RatePeriods.Change> rateChanges(String bossName)
 	{
+		List<RatePeriods.Change> changes = new ArrayList<>();
 		BossDefinition boss = catalog.byName(bossName);
-		if (boss == null || boss.hasParts() || boss.isDelve() || boss.getWaves() > 0)
+		BossProgress p = boss == null ? null : ctx.state().peek(bossName);
+		if (p != null && !boss.hasParts() && !boss.isDelve() && boss.getWaves() == 0
+			&& boss.getDrops().stream().anyMatch(d -> !d.oldRates().isEmpty()))
 		{
-			return Collections.emptyList();
+			int kc = currentKc(boss);
+			for (DropDefinition drop : boss.getDrops())
+			{
+				changes.addAll(counts(boss, drop, p) ? RatePeriods.changes(drop, p, kc) : Collections.emptyList());
+			}
 		}
-		return RatePeriods.infos(boss.getDrops(), ctx.state().peek(boss.getName()), currentKc(boss));
+		return changes;
 	}
 
 	/**
 	 * Same as {@link #stats(String, RaidSettings)}, with drops whose rate changed worked out as
-	 * {@code mode} says when the kill counts at a change aren't all known.
+	 * {@code mode} says when the kill counts at a change aren't all known (null: left out, for the account).
 	 */
 	BossStats stats(String bossName, RaidSettings raids, RatePeriods.Mode mode)
 	{
@@ -523,8 +512,8 @@ final class Statistics
 			double rate;
 			boolean sureDropped = false;
 			// a drop whose rate changed, in the account overview while the older kills' periods are unknown:
-			// only what On Rate saw (null: counted as usual)
-			Integer seenOnly = null;
+			// nothing expected or received
+			boolean out = false;
 			if (parts != null)
 			{
 				expected = 0;
@@ -573,24 +562,13 @@ final class Statistics
 					}
 					expected = rate * kc;
 				}
-				if (RatePeriods.changed(drop) && kc > 0)
+				if (!drop.oldRates().isEmpty() && kc > 0)
 				{
-					// each kill at the rate of its day (Belle's folly was 1/400, then 1/256, now 1/75)
-					if (mode == RatePeriods.Mode.SEEN && RatePeriods.open(drop, progress, kc))
-					{
-						seenOnly = RatePeriods.seenReceived(drop, progress, kc);
-						// On Rate may have let some of its kills go: then the item waits until the kill counts are in
-						expected = seenOnly == null ? 0 : expected * RatePeriods.weightedKills(drop, progress, kc, mode) / kc;
-						if (seenOnly == null)
-						{
-							seenOnly = 0;
-						}
-					}
-					else
-					{
-						expected = expected * RatePeriods.weightedKills(drop, progress, kc, mode) / kc;
-					}
-					// the row's rate stays today's: dry streaks, History and what's to come are about kills now
+					// each kill at the rate of its day (Belle's folly was 1/400, then 1/256, now 1/75). The row's rate
+					// stays today's: dry streaks, History and what's to come are about kills now.
+					// the account overview (mode null) leaves it out while the older kills' periods are unknown
+					out = mode == null && RatePeriods.open(drop, progress, kc);
+					expected = out ? 0 : expected * RatePeriods.weightedKills(drop, progress, kc, mode) / kc;
 				}
 				Integer sure = drop.getGuaranteedAt();
 				if (sure != null && kc >= sure)
@@ -605,11 +583,7 @@ final class Statistics
 			int received = split != null ? split : 0;
 			// No kills here: anything in the log came from elsewhere (an occult necklace
 			// from a regular smoke devil...), so it doesn't count for this boss.
-			if (seenOnly != null)
-			{
-				received = seenOnly;
-			}
-			else if (split == null && progress != null && kc > 0)
+			if (!out && split == null && progress != null && kc > 0)
 			{
 				for (String name : drop.getAllNames())
 				{
@@ -999,7 +973,7 @@ final class Statistics
 		if (s == null)
 		{
 			// the account adds up only what it can back: a changed rate's unknown periods are left out
-			s = stats(bossName, raids, RatePeriods.Mode.SEEN);
+			s = stats(bossName, raids, null);
 			cache.put(bossName, s);
 		}
 		return s;

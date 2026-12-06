@@ -1995,22 +1995,14 @@ public class ExpectedDropsPanel extends PluginPanel
 		RowStats high = bossPage ? rangeHighAny : null;
 		if (high != null)
 		{
-			double highLuck = high.getLuck();
-			boolean highEarly = high.getExpected() < Texts.TOO_EARLY_BELOW;
-			String range = Texts.verdictRange(early ? "Too early" : Verdict.labelOf(luck),
-				highEarly ? "Too early" : Verdict.labelOf(highLuck));
-			Tip rangeTip = new Tip("Uniques \u00b7 " + range)
-				.row("Got", String.format(Locale.ROOT, "%,d %s", any.getReceived(),
-					any.getReceived() == 1 ? what.substring(0, what.length() - 1) : what))
-				.row("Expected by now", formatExpected(any.getExpected()) + " to " + formatExpected(high.getExpected()))
-				.line(Texts.RATE_RANGE_TIP, Theme.TEXT_MUTED);
-			uniquesTile.set(range,
-				Palette.onRow(Palette.verdict(luck).brighter()),
-				String.format(Locale.ROOT, "%,d / %s \u2013 %s", any.getReceived(), formatExpected(any.getExpected()),
+			String range = Texts.range(verdict, Verdict.labelOf(high.getLuck()));
+			uniquesTile.set(range, Palette.onRow(Palette.verdict(luck).brighter()),
+				String.format(Locale.ROOT, "%,d / %s – %s", any.getReceived(), formatExpected(any.getExpected()),
 					formatExpected(high.getExpected())),
-				Texts.luckRange(early ? "" : luckShort(any.getShares(), any.getReceived()),
-					highEarly ? "" : luckShort(high.getShares(), high.getReceived())),
-				rangeTip.wide());
+				Texts.range(early ? "" : luckShort(any.getShares(), any.getReceived()), luckShort(high.getShares(), high.getReceived())),
+				new Tip("Uniques · " + range).line("A drop rate here changed in a game update, and On Rate doesn't know when "
+					+ "your kills from before it were. The range goes from all of them at the old rate to all at today's. Enter "
+					+ "your estimated kill counts under Rate changes for one verdict.", Theme.TEXT_MUTED).wide());
 			// no GP value tile: its verdict would be one end of the range only. The range gets the full width.
 			verdictTiles.setLayout(new GridLayout(1, 1, 4, 0));
 			verdictTiles.add(uniquesTile);
@@ -2481,11 +2473,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		ranged.removeAll(unsynced);
 		if (!ranged.isEmpty())
 		{
-			parts.add(String.format(Locale.ROOT, "%d boss%s with older kills left out", ranged.size(), ranged.size() == 1 ? "" : "es"));
-			tip.append("<b>Older kills left out</b>: ").append(String.join(", ", ranged))
+			parts.add(String.format(Locale.ROOT, "%d boss%s with a drop left out", ranged.size(), ranged.size() == 1 ? "" : "es"));
+			tip.append("<b>Drop left out</b>: ").append(String.join(", ", ranged))
 				.append(". A drop rate there changed in a game update, and On Rate doesn't know when your kills from before it were. "
-					+ "For that drop only the kills On Rate saw count here. Enter your estimated kill counts under Rate changes "
-					+ "on the boss's page to count them all.<br><br>");
+					+ "That drop doesn't count here until you enter your estimated kill counts under Rate changes on the boss's page."
+					+ "<br><br>");
 		}
 		if (!hidden.isEmpty())
 		{
@@ -4731,9 +4723,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		rowsPanel.add(link);
 	}
 
-	/** Whether the Rate changes section on a boss page is open (open at first: it asks for something). */
-	private boolean rateChangesOpen = true;
-
 	/** "4 Feb 2026" from "2026-02-04". */
 	private static String changeDay(String day)
 	{
@@ -4746,125 +4735,69 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private void renderRateChanges(BossStats stats, String unit)
 	{
-		String bossName = stats.getBoss().getName();
-		List<RatePeriods.ChangeInfo> changes = tracker.rateChanges(bossName);
+		List<RatePeriods.Change> changes = tracker.rateChanges(stats.getBoss().getName());
 		if (changes.isEmpty() || stats.getKillCount() <= 0)
 		{
 			return;
 		}
 		gapM(rowsPanel);
-		JLabel title = smallLabel((rateChangesOpen ? "▾" : "▸") + " RATE CHANGES", Theme.TEXT_MUTED);
-		brightenOnHover(title);
+		JLabel title = smallLabel("RATE CHANGES", Theme.TEXT_MUTED);
 		left(title);
-		title.setToolTipText("Drop rates here that a game update changed");
-		hand(title);
-		onClick(title, () ->
-		{
-			rateChangesOpen = !rateChangesOpen;
-			refresh();
-		});
 		rowsPanel.add(title);
-		if (!rateChangesOpen)
+		int older = changes.get(0).olderKills;
+		StringBuilder rates = new StringBuilder(html(changes.get(0).item) + ": " + changes.get(0).before);
+		boolean open = false;
+		for (RatePeriods.Change c : changes)
 		{
-			return;
-		}
-		StringBuilder rates = new StringBuilder();
-		String item = null;
-		for (RatePeriods.ChangeInfo c : changes)
-		{
-			if (!c.item().equals(item))
-			{
-				item = c.item();
-				rates.append(rates.length() == 0 ? "" : "<br>").append(html(item)).append(": ").append(c.before());
-			}
-			rates.append(" → ").append(c.after()).append(" on ").append(changeDay(c.day()));
+			rates.append(" → ").append(c.after).append(" on ").append(changeDay(c.day));
+			open |= c.seenKc == null && c.estimate == null;
 		}
 		addHistoryNote(rates.toString());
-		int older = changes.get(0).olderKills();
-		boolean asks = false;
-		boolean open = false;
-		for (RatePeriods.ChangeInfo c : changes)
+		if (older > 0)
 		{
-			asks |= c.seenKc() == null;
-			open |= c.seenKc() == null && c.estimate() == null;
+			addHistoryNote(String.format(Locale.ROOT, "On Rate saw your %ss from %s %,d. ", unit, unit, older + 1) + (open
+				? String.format(Locale.ROOT, "It doesn't know when your %,d older %ss were, so until you enter your kill counts below "
+					+ "it shows the range: all of them at the old rate to all at today's.", older, unit)
+				: String.format(Locale.ROOT, "Your %,d older %ss count at the rate of the period your estimates put them in.", older, unit)));
 		}
-		if (asks && older > 0)
+		for (RatePeriods.Change c : changes)
 		{
-			addHistoryNote(open
-				? String.format(Locale.ROOT, "On Rate saw your %ss from %s %,d. It doesn't know when your %,d older "
-					+ "%ss were, so until you enter your kill counts below it shows the range: all of them at the old rate to all "
-					+ "at today's.", unit, unit, older + 1, older, unit)
-				: String.format(Locale.ROOT, "On Rate saw your %ss from %s %,d. Your %,d older %ss count at the rate of the "
-					+ "period your estimates put them in.", unit, unit, older + 1, older, unit));
-		}
-		for (RatePeriods.ChangeInfo c : changes)
-		{
-			if (c.seenKc() != null)
+			if (c.seenKc != null || older > 0)
 			{
-				addHistoryNote(String.format(Locale.ROOT, "Your kc on %s: %,d (On Rate saw it)", changeDay(c.day()), c.seenKc()));
-				continue;
+				JLabel line = addHistoryNote(c.seenKc != null
+					? String.format(Locale.ROOT, "Your kc on %s: %,d (On Rate saw it)", changeDay(c.day), c.seenKc)
+					: "Your estimated kc on " + changeDay(c.day) + ": " + (c.estimate == null ? "<u>enter it</u>"
+					: String.format(Locale.ROOT, "%,d <u>change</u>", Math.min(c.estimate, older))));
+				if (c.seenKc == null)
+				{
+					hand(line);
+					onClick(line, () -> askKcAtChange(stats.getBoss().getName(), c, unit));
+				}
 			}
-			if (older <= 0)
-			{
-				continue;
-			}
-			String shown = c.estimate() == null ? "<u>enter it</u>"
-				: String.format(Locale.ROOT, "%,d <u>change</u>", Math.min(c.estimate(), older));
-			JLabel line = addHistoryNote("Your estimated kc on " + changeDay(c.day()) + ": " + shown);
-			hand(line);
-			brightenOnHover(line);
-			line.setToolTipText("Your " + unit + " count on " + changeDay(c.day()) + ". A guess is fine.");
-			onClick(line, () -> askKcAtChange(bossName, c, unit));
 		}
-		if (asks && older > 0)
+		if (older > 0)
 		{
 			addHistoryNote("Find it on Wise Old Man or in old screenshots. A guess is fine.");
 		}
 	}
 
 	/** Asks the player's estimated kill count on the day of a rate change; an empty box takes it away. */
-	private void askKcAtChange(String bossName, RatePeriods.ChangeInfo c, String unit)
+	private void askKcAtChange(String bossName, RatePeriods.Change c, String unit)
 	{
-		int older = c.olderKills();
-		JTextField field = new JTextField(c.estimate() == null ? "" : String.valueOf(Math.min(c.estimate(), older)), 8);
-		JPanel form = new JPanel(new GridLayout(0, 1, Theme.S, Theme.S));
-		form.add(new JLabel("<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>Your estimated " + unit + " count on "
-			+ changeDay(c.day()) + ", when " + html(c.item()) + " went from " + c.before() + " to " + c.after() + ".<br>"
-			+ String.format(Locale.ROOT, "From 0 to %,d (the %ss from before On Rate). A guess is fine; leave it empty to take it away.",
-			older, unit) + "</body></html>"));
-		form.add(field);
-		while (true)
+		Object answer = JOptionPane.showInputDialog(this, "<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>Your estimated "
+			+ unit + " count on " + changeDay(c.day) + ", when " + html(c.item) + " went from " + c.before + " to " + c.after
+			+ String.format(Locale.ROOT, ".<br>From 0 to %,d (the %ss from before On Rate). A guess is fine; leave it empty to take it away.",
+			c.olderKills, unit) + "</body></html>", "Estimated kc", JOptionPane.PLAIN_MESSAGE, null, null,
+			c.estimate == null ? "" : String.valueOf(Math.min(c.estimate, c.olderKills)));
+		if (answer != null)
 		{
-			int answer = JOptionPane.showConfirmDialog(this, form, "Estimated kc on " + changeDay(c.day()),
-				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-			if (answer != JOptionPane.OK_OPTION)
-			{
-				return;
-			}
-			String text = field.getText().trim().replace(",", "").replace(".", "").replace(" ", "");
-			Integer kc = null;
-			if (!text.isEmpty())
-			{
-				try
-				{
-					kc = Integer.parseInt(text);
-				}
-				catch (NumberFormatException e)
-				{
-					kc = -1;
-				}
-				if (kc < 0 || kc > older)
-				{
-					JOptionPane.showMessageDialog(this, String.format(Locale.ROOT, "Enter a number from 0 to %,d.", older),
-						"Estimated kc", JOptionPane.INFORMATION_MESSAGE);
-					continue;
-				}
-			}
-			tracker.setKcAtChange(bossName, c.day(), kc);
+			// digits only ("1,150" is 1150); a number past the older kills counts as all of them
+			String text = answer.toString().replaceAll("[^0-9]", "");
+			tracker.setKcAtChange(bossName, c.day, text.isEmpty() ? null
+				: text.length() > 9 ? c.olderKills : Math.min(c.olderKills, Integer.parseInt(text)));
 			save.run();
 			dropPendingNumbers();
 			refresh();
-			return;
 		}
 	}
 
@@ -8370,20 +8303,6 @@ public class ExpectedDropsPanel extends PluginPanel
 			if (drops.size() > 3)
 			{
 				luck.add(new String[]{"+ " + (drops.size() - 3) + " more", ""});
-			}
-			// a drop whose rate changed, older kills from unknown periods: what it could be at most
-			BossStats high = stats.rangeHigh();
-			if (high != null)
-			{
-				for (RowStats h : high.getRows())
-				{
-					if (row.getIconItem().equals(h.getIconItem()) && Math.abs(h.getExpected() - row.getExpected()) > 1e-9)
-					{
-						luck.add(0, new String[]{"Expected (range)", formatExpected(row.getExpected()) + " to "
-							+ formatExpected(h.getExpected()) + " · " + Texts.verdictRange(Verdict.labelOf(row.getLuck()),
-							Verdict.labelOf(h.getLuck()))});
-					}
-				}
 			}
 		}
 		return tooltip(row, stats, unit, luck, row.isAny() ? anyUniqueTime(stats) : timeOf(stats.getBoss().getName(), row.getIconItem()),

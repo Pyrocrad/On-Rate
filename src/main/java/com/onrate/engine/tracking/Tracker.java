@@ -1461,7 +1461,7 @@ public class Tracker
 
 	/**
 	 * Bosses whose page shows a range (a drop whose rate changed, older kills from unknown periods): the
-	 * account overview counts only the kills On Rate saw for that drop.
+	 * account overview leaves that drop out.
 	 */
 	public synchronized List<String> rateRangeBosses()
 	{
@@ -1480,39 +1480,30 @@ public class Tracker
 	 * The rate changes of this boss's drops (Belle's folly), oldest first, with the kill count known or
 	 * estimated for each day. Empty for a boss whose rates never changed.
 	 */
-	public synchronized List<RatePeriods.ChangeInfo> rateChanges(String bossName)
+	public synchronized List<RatePeriods.Change> rateChanges(String bossName)
 	{
 		return statistics.rateChanges(bossName);
 	}
 
 	/**
 	 * The player's estimated kill count on the day of a rate change ({@code day} as yyyy-MM-dd), for the
-	 * kills from before On Rate; null takes it away. Kept between 0 and the kill count On Rate first saw.
+	 * kills from before On Rate; null takes it away. Counted between 0 and the kill count On Rate first saw.
 	 */
 	public synchronized void setKcAtChange(String bossName, String day, Integer kc)
 	{
-		if (catalog.byName(bossName) == null || day == null)
+		if (catalog.byName(bossName) != null)
 		{
-			return;
-		}
-		BossProgress p = ctx.state().get(bossName);
-		if (kc == null)
-		{
-			if (p.kcAtChange != null)
+			BossProgress p = ctx.state().get(bossName);
+			p.kcAtChange = p.kcAtChange == null ? new TreeMap<>() : p.kcAtChange;
+			if (kc == null)
 			{
 				p.kcAtChange.remove(day);
-				if (p.kcAtChange.isEmpty())
-				{
-					p.kcAtChange = null;
-				}
 			}
-			return;
+			else
+			{
+				p.kcAtChange.put(day, Math.max(0, kc));
+			}
 		}
-		if (p.kcAtChange == null)
-		{
-			p.kcAtChange = new TreeMap<>();
-		}
-		p.kcAtChange.put(day, Math.max(0, kc));
 	}
 
 	/**
