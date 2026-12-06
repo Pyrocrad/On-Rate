@@ -434,7 +434,7 @@
     {
       "name": "Shellbane Gryphon", "slayerLevel": 51, "kc": ["Shellbane Gryphon"], "loot": ["Shellbane Gryphon"], "clog": ["Shellbane Gryphon"],
       "drops": [
-        {"name": "Belle's folly (tarnished)", "rate": "1/75"},
+        {"name": "Belle's folly (tarnished)", "rate": "1/75", "oldRates": [{"rate": "1/400", "until": "2026-02-04"}, {"rate": "1/256", "until": "2026-07-22"}]},
         {"name": "Jar of feathers", "rate": "1/2000"},
         {"name": "Gull", "rate": "1/3000", "pet": true}
       ]

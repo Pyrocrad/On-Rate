@@ -42,7 +42,7 @@ Unless a line says otherwise, rates come from the boss's page on the [Old School
 | Sarachnis | [Sarachnis](https://oldschool.runescape.wiki/w/Sarachnis) | |
 | Scorpia | [Scorpia](https://oldschool.runescape.wiki/w/Scorpia) | |
 | Scurrius | [Scurrius](https://oldschool.runescape.wiki/w/Scurrius) | |
-| Shellbane Gryphon | [Shellbane Gryphon](https://oldschool.runescape.wiki/w/Shellbane_Gryphon) | Belle's folly 1/75 since the July 2026 update. |
+| Shellbane Gryphon | [Shellbane Gryphon](https://oldschool.runescape.wiki/w/Shellbane_Gryphon) | Belle's folly 1/75 since the 22 Jul 2026 update (1/256 from 4 Feb 2026, 1/400 before; `oldRates` in bosses.json). Each kill counts at the rate of its day; kills from before On Rate give a range until the player estimates their kc on those days. |
 | Skotizo | [Skotizo](https://oldschool.runescape.wiki/w/Skotizo) | |
 | Tempoross | [Reward pool (Tempoross)](https://oldschool.runescape.wiki/w/Reward_pool_(Tempoross)) | Rates are per reward roll (one per permit). Rolls from now on are counted exactly from your reward permits; rolls from before are estimated as 4 per subdue minus the permits you hadn't spent yet. Fish barrel and tackle box drop once (duplicates become soaked pages). Spirit angler pieces have no listed rate and aren't counted. |
 | The Mad Angel | [The Mad Angel](https://oldschool.runescape.wiki/w/The_Mad_Angel) | |

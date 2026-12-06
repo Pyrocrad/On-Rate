@@ -63,6 +63,12 @@ public class BossProgress
 	 * (see {@link PoolSplit}). Null in older saves.
 	 */
 	Map<String, Integer> poolSeen;
+	/**
+	 * Bosses with a drop whose rate changed (Belle's folly): the player's estimated kill count on the
+	 * day of each change, keyed by that day (yyyy-MM-dd), for the kills from before On Rate. Null in
+	 * older saves and until the player enters one.
+	 */
+	Map<String, Integer> kcAtChange;
 	/** Highest milestone already announced per item in its current dry streak. */
 	Map<String, Integer> milestone = new HashMap<>();
 	/** Kill count at the last milestone check, so a big jump (first sync) stays quiet. */

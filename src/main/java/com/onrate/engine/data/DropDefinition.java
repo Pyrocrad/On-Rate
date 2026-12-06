@@ -60,6 +60,39 @@ public class DropDefinition
 	private Map<String, String> partRates;
 	/** Raid modes whose unique table differs: weight per part name. */
 	private Map<String, Double> partWeights;
+	/**
+	 * Earlier drop rates, oldest first, each with the day it ended (a game update changed it), e.g.
+	 * Belle's folly: 1/400 until 2026-02-04, then 1/256 until 2026-07-22; {@link #rate} is the rate since.
+	 * Null for a drop whose rate never changed.
+	 */
+	private List<OldRate> oldRates;
+
+	/** One earlier rate of a drop: the rate and the day (yyyy-MM-dd, UTC) the update ended it. */
+	public static final class OldRate
+	{
+		private String rate;
+		private String until;
+
+		public OldRate()
+		{
+		}
+
+		public OldRate(String rate, String until)
+		{
+			this.rate = rate;
+			this.until = until;
+		}
+
+		public String rate()
+		{
+			return rate;
+		}
+
+		public String until()
+		{
+			return until;
+		}
+	}
 
 	public DropDefinition()
 	{
@@ -153,6 +186,21 @@ public class DropDefinition
 	public int piecesMissing(int received)
 	{
 		return Math.max(0, pieces() - Math.max(0, received));
+	}
+
+	/**
+	 * The earlier rates of this drop, oldest first (empty when it never changed). Named without a get
+	 * prefix on purpose: see {@link #pieces()}.
+	 */
+	public List<OldRate> oldRates()
+	{
+		return oldRates == null ? Collections.emptyList() : Collections.unmodifiableList(oldRates);
+	}
+
+	/** For tests: sets the earlier rates. */
+	public void oldRates(List<OldRate> rates)
+	{
+		this.oldRates = rates;
 	}
 
 	public boolean hasLevelRates()

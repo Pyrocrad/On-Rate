@@ -23,6 +23,26 @@ public class BossStats
 	@Getter private final Map<Integer, Integer> levelCounts;
 	@Getter @Setter private Map<String, Integer> partCounts;
 	@Setter private List<DropDefinition> drops;
+	/**
+	 * A drop whose rate changed and the kills from before On Rate whose periods are unknown: these numbers
+	 * are the lower end (older kills at the slowest rates) and this is the upper end. Null otherwise.
+	 */
+	private BossStats rangeHigh;
+
+	/**
+	 * The upper end of the range when part of this boss's numbers depends on unknown periods (see the field),
+	 * or null. Named without a get prefix on purpose: the parity tests compare every getter with the original's.
+	 */
+	public BossStats rangeHigh()
+	{
+		return rangeHigh;
+	}
+
+	public BossStats withRangeHigh(BossStats high)
+	{
+		this.rangeHigh = high;
+		return this;
+	}
 
 	public BossStats(BossDefinition boss, int killCount, boolean killCountKnown, boolean clogSynced,
 		RowStats anyRow, List<RowStats> rows, double raidUniqueChance, Map<Integer, Integer> levelCounts)

@@ -733,6 +733,53 @@ final class Texts
 		return text.isEmpty() || text.equals("about average") ? "" : " (" + text + ")";
 	}
 
+	/** Hover line on a range verdict: why there are two ends. */
+	static final String RATE_RANGE_TIP = "A drop rate here changed in a game update, and On Rate doesn't know when your kills "
+		+ "from before it were. The range goes from all of them at the old rate to all at today's. Enter your estimated "
+		+ "kill counts under Rate changes for one verdict.";
+
+	/**
+	 * Two verdicts as a range, the end with fewer expected first: "A bit to extremely dry", "On rate to very dry",
+	 * or just one when both ends say the same.
+	 */
+	static String verdictRange(String low, String high)
+	{
+		if (low.equals(high))
+		{
+			return low;
+		}
+		String second = high.isEmpty() ? high : Character.toLowerCase(high.charAt(0)) + high.substring(1);
+		for (String end : new String[]{" dry", " spooned", " lucky"})
+		{
+			if (low.endsWith(end) && second.endsWith(end) && low.length() > end.length())
+			{
+				return low.substring(0, low.length() - end.length()) + " to " + second;
+			}
+		}
+		return low + " to " + second;
+	}
+
+	/** Two tile wordings as a range: "1 in 3 to <1 in 10,000 as dry"; one of them when the other is empty. */
+	static String luckRange(String low, String high)
+	{
+		if (low.isEmpty() || low.equals(high))
+		{
+			return high;
+		}
+		if (high.isEmpty())
+		{
+			return low;
+		}
+		for (String end : new String[]{" as dry", " as lucky"})
+		{
+			if (low.endsWith(end) && high.endsWith(end))
+			{
+				return low.substring(0, low.length() - end.length()) + " to " + high;
+			}
+		}
+		return low + " to " + high;
+	}
+
 	/** The same from the luck value alone (GP value, the luck graph). */
 	static String luckShort(double luck)
 	{
