@@ -66,6 +66,16 @@ final class Trips
 		archived = null;
 	}
 
+	/** The player's answer changed how the boss's older kills count: the trip keeps its own numbers. */
+	void shift(String bossName, RowStats before, RowStats after)
+	{
+		if (trip != null && trip.boss.equals(bossName))
+		{
+			trip.startExpected += after.getExpected() - before.getExpected();
+			trip.startReceived += after.getReceived() - before.getReceived();
+		}
+	}
+
 	/** This boss was reset: its trip ends, and its finished trips go with it. */
 	void forget(String bossName)
 	{

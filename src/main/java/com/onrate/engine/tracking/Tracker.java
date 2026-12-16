@@ -3,6 +3,7 @@ package com.onrate.engine.tracking;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
@@ -563,6 +564,29 @@ public class Tracker
 		if (size > 0)
 		{
 			p.olderShare = 1.0 / size;
+		}
+	}
+
+	/** Group bosses: the kills from before On Rate counted teams; 0 for other bosses and for Yama (it has a setting). */
+	public synchronized int olderTeamKills(String bossName)
+	{
+		return statistics.olderTeamKills(catalog.byName(bossName));
+	}
+
+	/** The player's share of the kills from before On Rate counted teams (0.25: they count as a quarter). */
+	public synchronized void setOlderShare(String bossName, double share)
+	{
+		answer(bossName, p -> p.olderShare = share);
+	}
+
+	/** Saves the player's answer about a boss's older kills. */
+	private void answer(String bossName, Consumer<BossProgress> change)
+	{
+		if (catalog.byName(bossName) != null)
+		{
+			RowStats before = statistics.stats(bossName, ctx.settings()).getAnyRow();
+			change.accept(ctx.state().get(bossName));
+			trips.shift(bossName, before, statistics.stats(bossName, ctx.settings()).getAnyRow());
 		}
 	}
 
@@ -1454,21 +1478,23 @@ public class Tracker
 		if (s != null && statistics.rateRangeOpen(bossName))
 		{
 			// a drop whose rate changed, older kills from unknown periods: the page shows both ends
-			s.withRangeHigh(statistics.stats(bossName, raids, RatePeriods.Mode.MOST));
+			BossStats high = statistics.stats(bossName, raids, RatePeriods.Mode.MOST);
+			// a drop added later is left out instead: both ends are the same then, and there is no range
+			s.withRangeHigh(high.getAnyRow().getExpected() > s.getAnyRow().getExpected() ? high : null);
 		}
 		return s;
 	}
 
 	/**
-	 * Bosses whose page shows a range (a drop whose rate changed, older kills from unknown periods): the
-	 * account overview leaves that drop out.
+	 * Bosses whose page asks the player something: a kill count on the day a drop changed (the account
+	 * overview leaves that drop out until then), or the older teams at a group boss (it leaves the boss out).
 	 */
-	public synchronized List<String> rateRangeBosses()
+	public synchronized List<String> bossesToAsk()
 	{
 		List<String> names = new ArrayList<>();
 		for (BossDefinition boss : catalog.getBosses())
 		{
-			if (statistics.rateRangeOpen(boss.getName()))
+			if (statistics.rateRangeOpen(boss.getName()) || statistics.teamsUnknown(boss))
 			{
 				names.add(boss.getName());
 			}
@@ -1491,9 +1517,8 @@ public class Tracker
 	 */
 	public synchronized void setKcAtChange(String bossName, String day, Integer kc)
 	{
-		if (catalog.byName(bossName) != null)
+		answer(bossName, p ->
 		{
-			BossProgress p = ctx.state().get(bossName);
 			p.kcAtChange = p.kcAtChange == null ? new TreeMap<>() : p.kcAtChange;
 			if (kc == null)
 			{
@@ -1503,7 +1528,7 @@ public class Tracker
 			{
 				p.kcAtChange.put(day, Math.max(0, kc));
 			}
-		}
+		});
 	}
 
 	/**

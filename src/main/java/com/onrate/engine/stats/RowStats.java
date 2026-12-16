@@ -1,6 +1,7 @@
 package com.onrate.engine.stats;
 
 import lombok.Getter;
+import lombok.Setter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +29,8 @@ public class RowStats
 	@Getter private double driestMultiple = Double.NaN;
 	@Getter private String driestItem;
 	private String mark = "";
+	/** Not counted yet: the boss's totals leave it out until the player enters a kill count (Immaculate mole skin). */
+	@Setter private boolean waiting;
 	/** How the expected count is made up (see {@link Parts}), or null for a single plain count. */
 	@Getter private Parts parts;
 	/** Set on a copy made for a list ordered by something else (see {@link #withDisplayLuck}). */
@@ -223,6 +226,11 @@ public class RowStats
 	{
 		this.parts = parts;
 		return this;
+	}
+
+	public boolean waiting()
+	{
+		return waiting;
 	}
 
 	/** Sets the dry streak: kills since the last copy (or since tracking began when not exact). */

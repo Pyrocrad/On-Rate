@@ -23,6 +23,12 @@ import java.util.List;
  */
 final class Texts
 {
+	/** {@code String.format} with a point for decimals and a comma for thousands, whatever the computer's language. */
+	static String fmt(String format, Object... args)
+	{
+		return String.format(Locale.ROOT, format, args);
+	}
+
 	private Texts()
 	{
 	}
@@ -38,8 +44,8 @@ final class Texts
 			return "Last " + unitOne + " just now";
 		}
 		return limitMinutes > idleMinutes
-			? String.format(Locale.ROOT, "Idle %d min \u00b7 ends in %d min", idleMinutes, limitMinutes - idleMinutes)
-			: String.format(Locale.ROOT, "Idle %d min", idleMinutes);
+			? fmt("Idle %d min \u00b7 ends in %d min", idleMinutes, limitMinutes - idleMinutes)
+			: fmt("Idle %d min", idleMinutes);
 	}
 
 	/** Trip card: tooltip of the "New trip" button, with the boss's word for one ("kill", "raid", "chest"...). */
@@ -58,7 +64,7 @@ final class Texts
 	{
 		if (killedBosses > 0)
 		{
-			return String.format(Locale.ROOT, "%,d boss%s you killed not loaded yet", killedBosses, killedBosses == 1 ? "" : "es");
+			return fmt("%,d boss%s you killed not loaded yet", killedBosses, killedBosses == 1 ? "" : "es");
 		}
 		int left = total - done;
 		if (total < 1 || left < 1)
@@ -67,9 +73,9 @@ final class Texts
 		}
 		if (done <= 0)
 		{
-			return String.format(Locale.ROOT, "Collection log: 0 of %,d page%s opened", total, total == 1 ? "" : "s");
+			return fmt("Collection log: 0 of %,d page%s opened", total, total == 1 ? "" : "s");
 		}
-		return String.format(Locale.ROOT, "Collection log: %,d page%s not opened yet", left, left == 1 ? "" : "s");
+		return fmt("Collection log: %,d page%s not opened yet", left, left == 1 ? "" : "s");
 	}
 
 	/** Boss page: a log page of this boss was opened but could not be read. */
@@ -89,7 +95,7 @@ final class Texts
 	 */
 	static String raidPointsLine(String family, String part, int measured, int estimated)
 	{
-		String raids = String.format(Locale.ROOT, "%,d %s raid%s", measured, part, measured == 1 ? "" : "s");
+		String raids = fmt("%,d %s raid%s", measured, part, measured == 1 ? "" : "s");
 		if ("fractured".equals(family))
 		{
 			return raids + " used your share of the damage (On Rate's estimate) instead of the setting.";
@@ -103,7 +109,7 @@ final class Texts
 			return raids + " used your estimated points instead of the setting: the game's exact points didn't come, "
 				+ "so On Rate worked them out from your hits.";
 		}
-		return raids + String.format(Locale.ROOT, " used your points instead of the setting: the exact points the game "
+		return raids + fmt(" used your points instead of the setting: the exact points the game "
 			+ "sent, or On Rate's estimate for the %,d where they didn't come.", estimated);
 	}
 
@@ -118,7 +124,7 @@ final class Texts
 			return "";
 		}
 		boolean team = raid != null && (raid.startsWith("tob") || "fractured".equals(raid));
-		return String.format(Locale.ROOT, " (%s over your last %d raids; you may have raided differently before)",
+		return fmt(" (%s over your last %d raids; you may have raided differently before)",
 			team ? "your usual team" : "your average", raids);
 	}
 
@@ -128,21 +134,21 @@ final class Texts
 	 */
 	static String itemSetupText(double perRaid, double perHour)
 	{
-		String raid = "1 in " + String.format(Locale.ROOT, "%,d", Math.round(1 / perRaid)) + " raids";
+		String raid = "1 in " + fmt("%,d", Math.round(1 / perRaid)) + " raids";
 		if (Double.isNaN(perHour) || perHour <= 0)
 		{
 			return raid;
 		}
 		double hours = 1 / perHour;
-		String h = hours < 10 ? String.format(Locale.ROOT, "%.1f", hours)
-			: String.format(Locale.ROOT, "%,d", Math.round(hours));
+		String h = hours < 10 ? fmt("%.1f", hours)
+			: fmt("%,d", Math.round(hours));
 		return raid + " · 1 per ~" + h + " h";
 	}
 
 	/** A forecast table cell: raids ("1,236"), or a dash when the items can't all drop at these chances. */
 	static String raidsText(long raids)
 	{
-		return raids < 0 ? "—" : String.format(Locale.ROOT, "%,d", raids);
+		return raids < 0 ? "—" : fmt("%,d", raids);
 	}
 
 	/** The same in hours at your average raid time ("~741 h"); a dash when unknown. */
@@ -152,13 +158,13 @@ final class Texts
 		{
 			return "—";
 		}
-		return String.format(Locale.ROOT, "~%,d h", Math.round(raids * avgMillis / 3_600_000.0));
+		return fmt("~%,d h", Math.round(raids * avgMillis / 3_600_000.0));
 	}
 
 	/** A chance as "1 in 805"; a dash when it can't happen. */
 	static String oneIn(double chance)
 	{
-		return !(chance > 0) ? "—" : String.format(Locale.ROOT, "1 in %,d", Math.round(1 / chance));
+		return !(chance > 0) ? "—" : fmt("1 in %,d", Math.round(1 / chance));
 	}
 
 	/** What's missing from a raid's log page: "4 uniques + pet", "1 unique", "Pet only". */
@@ -280,7 +286,7 @@ final class Texts
 		long days = ChronoUnit.DAYS.between(
 			Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate(),
 			Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate());
-		return days <= 0 ? "today" : days == 1 ? "yesterday" : String.format(Locale.ROOT, "%,d days ago", days);
+		return days <= 0 ? "today" : days == 1 ? "yesterday" : fmt("%,d days ago", days);
 	}
 
 	/**
@@ -352,15 +358,15 @@ final class Texts
 
 	private static String shareText(double share)
 	{
-		return share >= 0.9995 ? ">99.9%" : share >= 0.995 ? String.format(Locale.ROOT, "%.1f%%", share * 100)
-			: share < 0.005 ? "<1%" : String.format(Locale.ROOT, "%.0f%%", share * 100);
+		return share >= 0.9995 ? ">99.9%" : share >= 0.995 ? fmt("%.1f%%", share * 100)
+			: share < 0.005 ? "<1%" : fmt("%.0f%%", share * 100);
 	}
 
 	/** 3 significant digits: 25, 1,030, 41,200. */
 	private static String oneInText(double n)
 	{
 		double scale = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 2));
-		return String.format(Locale.ROOT, "%,.0f", Math.round(n / scale) * scale);
+		return fmt("%,.0f", Math.round(n / scale) * scale);
 	}
 
 	/** "after 7 kills (0.1x)", "your first one", or "" when the gap is unknown. */
@@ -376,9 +382,9 @@ final class Texts
 		}
 		if (d.isAtLeast())
 		{
-			return String.format(Locale.ROOT, "after %,d+ %ss", d.getSince(), unit);
+			return fmt("after %,d+ %ss", d.getSince(), unit);
 		}
-		return String.format(Locale.ROOT, "after %,d %s%s", d.getSince(), unit, d.getSince() == 1 ? "" : "s")
+		return fmt("after %,d %s%s", d.getSince(), unit, d.getSince() == 1 ? "" : "s")
 			+ (d.getMultiple() == null ? "" : " (" + formatMultiple(d.getMultiple()) + ")");
 	}
 
@@ -392,15 +398,15 @@ final class Texts
 		{
 			if (boss.getRaid() == null)
 			{
-				return String.format(Locale.ROOT, "%s %,d", kill.getPart(), kill.getPartKc());
+				return fmt("%s %,d", kill.getPart(), kill.getPartKc());
 			}
 			if (!"Normal".equals(kill.getPart()))
 			{
-				return String.format(Locale.ROOT, "%s %s %,d", bossName, shortMode(kill.getPart()), kill.getPartKc());
+				return fmt("%s %s %,d", bossName, shortMode(kill.getPart()), kill.getPartKc());
 			}
-			return String.format(Locale.ROOT, "%s %,d", bossName, kill.getPartKc());
+			return fmt("%s %,d", bossName, kill.getPartKc());
 		}
-		return String.format(Locale.ROOT, "%s %,d", bossName, kill.getKc());
+		return fmt("%s %,d", bossName, kill.getKc());
 	}
 
 	/**
@@ -425,7 +431,7 @@ final class Texts
 	static String killCount(BossDefinition boss, KillEntry kill)
 	{
 		boolean own = boss != null && boss.hasParts() && kill.getPart() != null && kill.getPartKc() != null;
-		return String.format(Locale.ROOT, "%,d", own ? kill.getPartKc() : kill.getKc());
+		return fmt("%,d", own ? kill.getPartKc() : kill.getKc());
 	}
 
 	/**
@@ -436,9 +442,9 @@ final class Texts
 	{
 		if (boss != null && boss.hasParts() && kill.getPart() != null && kill.getPartKc() != null)
 		{
-			return String.format(Locale.ROOT, "%s %,d", kill.getPart(), kill.getPartKc());
+			return fmt("%s %,d", kill.getPart(), kill.getPartKc());
 		}
-		return String.format(Locale.ROOT, "%,d", kill.getKc());
+		return fmt("%,d", kill.getKc());
 	}
 
 	/** {@link #killValue} with what is counted in front when there is no mode: "Raid 115", "Kill 437". */
@@ -468,7 +474,7 @@ final class Texts
 
 	static String formatPoints(int points)
 	{
-		return points >= 10_000 ? String.format(Locale.ROOT, "%.1fk", points / 1000.0) : String.format(Locale.ROOT, "%,d", points);
+		return points >= 10_000 ? fmt("%.1fk", points / 1000.0) : fmt("%,d", points);
 	}
 
 	/** "Vorkath", "Vorkath and Zulrah", "Vorkath, Zulrah and Cerberus". */
@@ -515,10 +521,10 @@ final class Texts
 		if (luck < 0.5)
 		{
 			long n = Math.max(2, Math.round(1 / Math.max(luck, 0.0001)));
-			return String.format(Locale.ROOT, "About 1 in %,d players is this dry (or drier)", n);
+			return fmt("About 1 in %,d players is this dry (or drier)", n);
 		}
 		long n = Math.max(2, Math.round(1 / Math.max(1 - luck, 0.0001)));
-		return String.format(Locale.ROOT, "About 1 in %,d players is this lucky (or luckier)", n);
+		return fmt("About 1 in %,d players is this lucky (or luckier)", n);
 	}
 
 	/** Chance of at least one more in the next {@code kills}, at {@code rate} per kill. */
@@ -547,7 +553,7 @@ final class Texts
 		{
 			return null;
 		}
-		return String.format(Locale.ROOT, "%s the %s rate", formatMultiple(multiple), row.isAny() ? "unique" : "drop");
+		return fmt("%s the %s rate", formatMultiple(multiple), row.isAny() ? "unique" : "drop");
 	}
 
 	/** The dry streak as a footnote line, or null when unknown. */
@@ -562,17 +568,17 @@ final class Texts
 		{
 			return "Dry streak: your last one came before On Rate, so it counts from your next " + unit + ".";
 		}
-		String kills = String.format(Locale.ROOT, "%,d %s%s", row.getStreak(), unit, row.getStreak() == 1 ? "" : "s");
+		String kills = fmt("%,d %s%s", row.getStreak(), unit, row.getStreak() == 1 ? "" : "s");
 		double m = row.getStreakMultiple();
 		boolean multiple = !Double.isNaN(m) && row.getRate() > 0;
 		if (!row.isStreakExact())
 		{
 			// only a minimum is known: the last one came before On Rate
-			return "Dry streak: at least " + kills + (multiple ? String.format(Locale.ROOT, " (%s the drop rate or more)", formatMultiple(m)) : "")
+			return "Dry streak: at least " + kills + (multiple ? fmt(" (%s the drop rate or more)", formatMultiple(m)) : "")
 				+ ". Your last one came before On Rate started tracking.";
 		}
-		return String.format(Locale.ROOT, "Dry streak: %s %s", kills, row.isAny() ? "since your last unique" : "since your last one")
-			+ (multiple ? String.format(Locale.ROOT, " (%s the drop rate)", formatMultiple(m)) : "") + ".";
+		return fmt("Dry streak: %s %s", kills, row.isAny() ? "since your last unique" : "since your last one")
+			+ (multiple ? fmt(" (%s the drop rate)", formatMultiple(m)) : "") + ".";
 	}
 
 	/** Two-column table of completions per delve level, like the Doom plugin's header. */
@@ -602,12 +608,12 @@ final class Texts
 			if (e.getValue() > 0)
 			{
 				String name = raid ? shortMode(e.getKey()) : e.getKey().replace("Dagannoth ", "");
-				shown.add(raid ? String.format(Locale.ROOT, "%,d %s", e.getValue(), name) : String.format(Locale.ROOT, "%s %,d", name, e.getValue()));
+				shown.add(raid ? fmt("%,d %s", e.getValue(), name) : fmt("%s %,d", name, e.getValue()));
 			}
 		}
 		if (raid)
 		{
-			shown.add(0, String.format(Locale.ROOT, "%,d raids", total));
+			shown.add(0, fmt("%,d raids", total));
 		}
 		return String.join(" \u00b7 ", shown);
 	}
@@ -620,7 +626,7 @@ final class Texts
 		{
 			if (e.getValue() > 0)
 			{
-				shown.add(raid ? String.format(Locale.ROOT, "%,d %s", e.getValue(), e.getKey()) : String.format(Locale.ROOT, "%s %,d", e.getKey(), e.getValue()));
+				shown.add(raid ? fmt("%,d %s", e.getValue(), e.getKey()) : fmt("%s %,d", e.getKey(), e.getValue()));
 			}
 		}
 		return "<html><body style='width: 165px'>" + String.join(" \u00b7 ", shown) + "</body></html>";
@@ -629,7 +635,7 @@ final class Texts
 	/** Kill count per boss on a combined page, e.g. "Dagannoth Rex: 436". */
 	static String levelCell(int level, Integer count)
 	{
-		return String.format(Locale.ROOT, "<td><font color='#ffffff'>Level %s:</font></td><td align=right>&nbsp;%,d</td>",
+		return fmt("<td><font color='#ffffff'>Level %s:</font></td><td align=right>&nbsp;%,d</td>",
 			BossDefinition.delveLevelLabel(level), count == null ? 0 : count);
 	}
 
@@ -637,22 +643,22 @@ final class Texts
 	{
 		if (expected >= 100)
 		{
-			return String.format(Locale.ROOT, "%.0f", expected);
+			return fmt("%.0f", expected);
 		}
 		if (expected >= 10)
 		{
-			return String.format(Locale.ROOT, "%.1f", expected);
+			return fmt("%.1f", expected);
 		}
-		return String.format(Locale.ROOT, "%.2f", expected);
+		return fmt("%.2f", expected);
 	}
 
 	static String formatMultiple(double m)
 	{
 		if (m < 0.1)
 		{
-			return String.format(Locale.ROOT, "%.2f\u00d7", m);
+			return fmt("%.2f\u00d7", m);
 		}
-		return m < 10 ? String.format(Locale.ROOT, "%.1f\u00d7", m) : String.format(Locale.ROOT, "%.0f\u00d7", m);
+		return m < 10 ? fmt("%.1f\u00d7", m) : fmt("%.0f\u00d7", m);
 	}
 
 	static String formatPercent(double p)
@@ -661,7 +667,7 @@ final class Texts
 		{
 			return ">99.9%";
 		}
-		return String.format(Locale.ROOT, "%.1f%%", p * 100);
+		return fmt("%.1f%%", p * 100);
 	}
 
 	static String initials(String name)
@@ -692,7 +698,7 @@ final class Texts
 		{
 			return ">99%";
 		}
-		return String.format(Locale.ROOT, "%.0f%%", p);
+		return fmt("%.0f%%", p);
 	}
 
 	/**
@@ -716,9 +722,9 @@ final class Texts
 			}
 			if (same >= 0.5)
 			{
-				return String.format(Locale.ROOT, "%.0f%% have none", same * 100);
+				return fmt("%.0f%% have none", same * 100);
 			}
-			return String.format(Locale.ROOT, "only 1 in %,d has none", Math.max(2, Math.round(1 / Math.max(same, 0.0001))));
+			return fmt("only 1 in %,d has none", Math.max(2, Math.round(1 / Math.max(same, 0.0001))));
 		}
 		return luckShort(Luck.tieAware(fewer, same));
 	}
@@ -769,10 +775,10 @@ final class Texts
 		if (luck < 0.5)
 		{
 			return luck < 0.0001 ? "<1 in 10,000 as dry"
-				: String.format(Locale.ROOT, "1 in %,d as dry", Math.max(2, Math.round(1 / luck)));
+				: fmt("1 in %,d as dry", Math.max(2, Math.round(1 / luck)));
 		}
 		return 1 - luck < 0.0001 ? "<1 in 10,000 as lucky"
-			: String.format(Locale.ROOT, "1 in %,d as lucky", Math.max(2, Math.round(1 / (1 - luck))));
+			: fmt("1 in %,d as lucky", Math.max(2, Math.round(1 / (1 - luck))));
 	}
 
 	/**
@@ -813,14 +819,14 @@ final class Texts
 		{
 			return "under 1 min";
 		}
-		return minutes >= 60 ? String.format(Locale.ROOT, "%dh %02dm", minutes / 60, minutes % 60) : minutes + " min";
+		return minutes >= 60 ? fmt("%dh %02dm", minutes / 60, minutes % 60) : minutes + " min";
 	}
 
 	/** First line of a trip row: "96 kills \u00b7 3 uniques" (units as the boss calls them, e.g. "kills" or "raids"). */
 	static String tripCounts(int kills, String units, int uniques)
 	{
 		String unit = kills == 1 && units.endsWith("s") ? units.substring(0, units.length() - 1) : units;
-		return String.format(Locale.ROOT, "%,d %s \u00b7 %s", kills, unit,
+		return fmt("%,d %s \u00b7 %s", kills, unit,
 			uniques == 0 ? "no uniques" : uniques == 1 ? "1 unique" : uniques + " uniques");
 	}
 
@@ -831,7 +837,7 @@ final class Texts
 	 */
 	static String gotOfExpected(RowStats r)
 	{
-		return String.format(Locale.ROOT, "%,d / %s", r.getReceived(), formatExpected(r.getExpected()));
+		return fmt("%,d / %s", r.getReceived(), formatExpected(r.getExpected()));
 	}
 
 	/** What a row says once you have every copy that counts: "have it", "have both", "have all 3". */
@@ -896,17 +902,17 @@ final class Texts
 		String name = best.getLabel();
 		if (bestLucky)
 		{
-			return String.format(Locale.ROOT, "Luckiest: %s, luckier than %s of players.", name, sharePct(bestShare));
+			return fmt("Luckiest: %s, luckier than %s of players.", name, sharePct(bestShare));
 		}
 		if (best.getReceived() <= 0)
 		{
 			// with none, the players who have more are the ones who'd have one by now
 			String players = bestShare < 0.95
-				? String.format(Locale.ROOT, "%d in 10 players", (int) Math.floor(bestShare * 10))
+				? fmt("%d in 10 players", (int) Math.floor(bestShare * 10))
 				: sharePct(bestShare) + " of players";
-			return String.format(Locale.ROOT, "%s would have %s by now.", players, withArticle(name));
+			return fmt("%s would have %s by now.", players, withArticle(name));
 		}
-		return String.format(Locale.ROOT, "Driest: %s, drier than %s of players.", name, sharePct(bestShare));
+		return fmt("Driest: %s, drier than %s of players.", name, sharePct(bestShare));
 	}
 
 	/** An item this close to its expected count (a quarter either way) is "about on rate" for its own line. */
@@ -982,14 +988,14 @@ final class Texts
 			}
 			if (close != null)
 			{
-				facts.add(String.format(Locale.ROOT, "%s: %,d got, %s expected.", close.getLabel(),
+				facts.add(fmt("%s: %,d got, %s expected.", close.getLabel(),
 					close.getReceived(), formatExpected(close.getExpected())));
 			}
 			if (total >= 2 && have > 0)
 			{
 				facts.add(have == total && total == 2 ? "You have both " + what + " here."
-					: have == total ? String.format(Locale.ROOT, "You have all %d %s here.", total, what)
-					: String.format(Locale.ROOT, "You have %d of the %d %s here.", have, total, what));
+					: have == total ? fmt("You have all %d %s here.", total, what)
+					: fmt("You have %d of the %d %s here.", have, total, what));
 			}
 		}
 		else
@@ -1025,12 +1031,12 @@ final class Texts
 			}
 			if (dry + on + lucky >= 2)
 			{
-				facts.add(String.format(Locale.ROOT, "Of %d bosses: %d drier than average, %d on rate, %d luckier.",
+				facts.add(fmt("Of %d bosses: %d drier than average, %d on rate, %d luckier.",
 					dry + on + lucky, dry, on, lucky));
 			}
 			if (most != null)
 			{
-				facts.add(String.format(Locale.ROOT, "Most %s: %s, %,d.", what, most.getLabel(), most.getReceived()));
+				facts.add(fmt("Most %s: %s, %,d.", what, most.getLabel(), most.getReceived()));
 			}
 		}
 		return facts;
@@ -1058,11 +1064,11 @@ final class Texts
 		}
 		if (petMissing && withoutPet > 0 && withoutPet < withPet)
 		{
-			return String.format(Locale.ROOT, "Rest of the log, 50%% chance: %,d more %s%s with the pet, %,d%s without.",
+			return fmt("Rest of the log, 50%% chance: %,d more %s%s with the pet, %,d%s without.",
 				withPet, units, aboutTime(withPet * seconds), withoutPet, aboutTime(withoutPet * seconds));
 		}
 		String what = onlyItem == null ? "Rest of the log" : "Last item for the log, " + onlyItem;
-		return String.format(Locale.ROOT, "%s: 50%% chance within %,d more %s%s.", what, withPet, units,
+		return fmt("%s: 50%% chance within %,d more %s%s.", what, withPet, units,
 			aboutTime(withPet * seconds));
 	}
 
@@ -1082,9 +1088,9 @@ final class Texts
 			return null;
 		}
 		double every = 1 / perKill;
-		String count = every >= 10 ? String.format(Locale.ROOT, "%,d", Math.round(every))
-			: String.format(Locale.ROOT, "%.1f", every);
-		return String.format(Locale.ROOT, "On average one %s every %s %s%s.", one, count, units,
+		String count = every >= 10 ? fmt("%,d", Math.round(every))
+			: fmt("%.1f", every);
+		return fmt("On average one %s every %s %s%s.", one, count, units,
 			aboutTime(every * seconds));
 	}
 
@@ -1098,13 +1104,13 @@ final class Texts
 		double hours = seconds / 3600;
 		if (hours < 1)
 		{
-			return String.format(Locale.ROOT, " (~%d min)", Math.max(1, Math.round(hours * 60)));
+			return fmt(" (~%d min)", Math.max(1, Math.round(hours * 60)));
 		}
 		if (hours < 10)
 		{
-			return String.format(Locale.ROOT, " (~%.1f h)", hours);
+			return fmt(" (~%.1f h)", hours);
 		}
-		return String.format(Locale.ROOT, " (~%,d h)", Math.round(hours));
+		return fmt(" (~%,d h)", Math.round(hours));
 	}
 
 	/**
@@ -1128,7 +1134,7 @@ final class Texts
 		{
 			return null;
 		}
-		return String.format(Locale.ROOT, "Most of it is the %s (%.0f%%).", names.get(best), Math.floor(values.get(best) / total * 100));
+		return fmt("Most of it is the %s (%.0f%%).", names.get(best), Math.floor(values.get(best) / total * 100));
 	}
 
 	/** "a Tumeken's shadow", "an Elder maul", "Bandos boots" (a pair or a set takes none). */
@@ -1172,7 +1178,7 @@ final class Texts
 		}
 		if (received <= 0)
 		{
-			return same >= 0.995 ? ">99% have none" : String.format(Locale.ROOT, "%.0f%% have none", same * 100);
+			return same >= 0.995 ? ">99% have none" : fmt("%.0f%% have none", same * 100);
 		}
 		return "about average";
 	}
@@ -1205,7 +1211,7 @@ final class Texts
 		}
 		double rest = 1 - share;
 		return text + (rest < 0.0001 ? " (<1 in 10,000 players)"
-			: String.format(Locale.ROOT, " (1 in %,d players)", Math.max(2, Math.round(1 / rest))));
+			: fmt(" (1 in %,d players)", Math.max(2, Math.round(1 / rest))));
 	}
 
 	/**
@@ -1217,13 +1223,13 @@ final class Texts
 		double p = share * 100;
 		if (share < 0.99)
 		{
-			return String.format(Locale.ROOT, "%d%%", Math.round(p));
+			return fmt("%d%%", Math.round(p));
 		}
 		if (share < 0.999)
 		{
-			return String.format(Locale.ROOT, "%.1f%%", Math.floor(p * 10) / 10);
+			return fmt("%.1f%%", Math.floor(p * 10) / 10);
 		}
-		return String.format(Locale.ROOT, "%.2f%%", Math.min(99.99, Math.floor(p * 100) / 100));
+		return fmt("%.2f%%", Math.min(99.99, Math.floor(p * 100) / 100));
 	}
 
 	/**
@@ -1241,9 +1247,9 @@ final class Texts
 		double more = Math.max(0, 1 - fewer - same);
 		if (received <= 0 || fewer <= 1e-12)
 		{
-			return String.format(Locale.ROOT, "%s of players have none by now, %s have one or more", pct(same), pct(more));
+			return fmt("%s of players have none by now, %s have one or more", pct(same), pct(more));
 		}
-		return String.format(Locale.ROOT, "%s of players have fewer, %s as many%s", pct(fewer), pct(same),
+		return fmt("%s of players have fewer, %s as many%s", pct(fewer), pct(same),
 			more < 0.0005 ? "" : ", " + pct(more) + " more");
 	}
 

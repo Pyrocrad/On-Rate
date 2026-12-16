@@ -11,8 +11,8 @@ class Trip
 	final long startMillis;
 	long lastMillis;
 	final int startKc;
-	final double startExpected;
-	final int startReceived;
+	double startExpected;
+	int startReceived;
 	final Map<String, Integer> receivedPerRow;
 	/** Shared items (godsword shards...) this boss had dropped when the trip started, by pool key. */
 	Map<String, Integer> poolSeenStart = new HashMap<>();

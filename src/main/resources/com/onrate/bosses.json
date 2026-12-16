@@ -195,7 +195,7 @@
     {
       "name": "Deranged Archaeologist", "kc": ["Deranged Archaeologist", "Deranged archaeologist"], "loot": ["Deranged archaeologist", "Deranged Archaeologist"], "clog": ["Deranged Archaeologist"],
       "drops": [
-        {"name": "Steel ring", "rate": "3/131"}
+        {"name": "Steel ring", "rate": "3/131", "oldRates": [{"rate": "0", "until": "2025-06-25"}]}
       ]
     },
     {
@@ -252,7 +252,7 @@
     {
       "name": "Giant Mole", "kc": ["Giant Mole"], "loot": ["Giant Mole"], "clog": ["Giant Mole"], "note": "Mole claws and skins drop on every kill, so they aren't counted as uniques.",
       "drops": [
-        {"name": "Immaculate mole skin", "rate": "1/50"},
+        {"name": "Immaculate mole skin", "rate": "1/50", "oldRates": [{"rate": "0", "until": "2026-05-13"}]},
         {"name": "Baby mole", "pet": true, "rate": "1/3000"}
       ]
     },
@@ -274,12 +274,12 @@
       ]
     },
     {
-      "name": "Hueycoatl", "estimate": true, "detectTeam": true, "kc": ["Hueycoatl", "The Hueycoatl"], "loot": ["The Hueycoatl", "Hueycoatl"], "clog": ["The Hueycoatl"], "note": "Each player rolls for uniques, scaled by their share of the damage. The pet chance doesn't scale.",
+      "name": "Hueycoatl", "estimate": true, "detectTeam": true, "kc": ["Hueycoatl", "The Hueycoatl"], "loot": ["The Hueycoatl", "Hueycoatl"], "clog": ["The Hueycoatl"], "note": "Each player rolls for uniques and the pet, scaled by their share of the damage.",
       "drops": [
         {"name": "Tome of earth (empty)", "rate": "1/90"},
         {"name": "Dragon hunter wand", "rate": "1/105"},
-        {"name": "Huberte", "rate": "1/400", "pet": true, "noShare": true},
-        {"name": "Hueycoatl hide", "rate": "11/315", "any": false}
+        {"name": "Huberte", "rate": "1/400", "pet": true},
+        {"name": "Hueycoatl hide", "rate": "11/315", "stack": 3, "any": false}
       ]
     },
     {
@@ -504,7 +504,7 @@
     {
       "name": "Theatre of Blood", "loot": ["Theatre of Blood"], "clog": ["Theatre of Blood"], "raid": "tob", "parts": [{"name": "Normal", "kc": ["Theatre of Blood"], "raid": "tob"}, {"name": "Hard Mode", "kc": ["Theatre of Blood: Hard Mode", "Theatre of Blood Hard Mode"], "raid": "tobHm", "keywords": ["hard mode", "(hm)", "(hard"]}, {"name": "Entry Mode", "kc": ["Theatre of Blood: Entry Mode", "Theatre of Blood: Story Mode", "Theatre of Blood Entry Mode"], "raid": "none", "keywords": ["entry", "story"]}], "note": "Entry Mode has no uniques, so those completions count for nothing here. A team gets a purple about 1 in 9.1 raids in normal mode and 1 in 7.7 in Hard Mode; the settings hold your own share.",
       "drops": [
-        {"name": "Avernic defender hilt", "weight": 8},
+        {"name": "Avernic defender hilt", "weight": 8, "partWeights": {"Hard Mode": 7}},
         {"name": "Ghrazi rapier", "weight": 2},
         {"name": "Sanguinesti staff (uncharged)", "weight": 2},
         {"name": "Justiciar faceguard", "weight": 2},
@@ -527,8 +527,8 @@
     {
       "name": "Tombs of Amascut", "loot": ["Tombs of Amascut"], "clog": ["Tombs of Amascut"], "raid": "toa", "parts": [{"name": "Entry Mode", "kc": ["Tombs of Amascut: Entry Mode", "Tombs of Amascut Entry Mode"], "raid": "toaEntry", "keywords": ["entry"]}, {"name": "Normal", "kc": ["Tombs of Amascut"], "raid": "toa"}, {"name": "Expert Mode", "kc": ["Tombs of Amascut: Expert Mode", "Tombs of Amascut Expert Mode"], "raid": "toaExpert", "keywords": ["expert"]}], "note": "Raids done with On Rate use your estimated points and raid level. Older raids use each mode's purple chance from the settings. At low raid levels some uniques are rare: below raid level 50 you almost never get a fang or Lightbearer, and below 150 almost never a shadow, ward or Masori piece. When the chest picks one of those, you only get it 1 time in 50; otherwise you get normal loot instead.",
       "drops": [
-        {"name": "Osmumten's fang", "weight": 7, "minRaidLevel": 50, "levelWeights": {"350": 6, "400": 4, "450": 4, "500": 3}},
-        {"name": "Lightbearer", "weight": 7, "minRaidLevel": 50, "levelWeights": {"350": 6, "400": 5, "450": 4, "500": 3.5}},
+        {"name": "Osmumten's fang", "weight": 7, "minRaidLevel": 50, "levelWeights": {"305": 6.9, "310": 6.8, "315": 6.7, "320": 6.6, "325": 6.5, "330": 6.4, "335": 6.3, "340": 6.2, "345": 6.1, "350": 6, "355": 5.8, "360": 5.6, "365": 5.4, "370": 5.2, "375": 5, "380": 4.8, "385": 4.6, "390": 4.4, "395": 4.2, "400": 4, "405": 4, "410": 4, "415": 4, "420": 4, "425": 4, "430": 4, "435": 4, "440": 4, "445": 4, "450": 4, "455": 3.9, "460": 3.8, "465": 3.7, "470": 3.6, "475": 3.5, "480": 3.4, "485": 3.3, "490": 3.2, "495": 3.1, "500": 3}},
+        {"name": "Lightbearer", "weight": 7, "minRaidLevel": 50, "levelWeights": {"305": 6.9, "310": 6.8, "315": 6.7, "320": 6.6, "325": 6.5, "330": 6.4, "335": 6.3, "340": 6.2, "345": 6.1, "350": 6, "355": 5.9, "360": 5.8, "365": 5.7, "370": 5.6, "375": 5.5, "380": 5.4, "385": 5.3, "390": 5.2, "395": 5.1, "400": 5, "405": 4.9, "410": 4.8, "415": 4.7, "420": 4.6, "425": 4.5, "430": 4.4, "435": 4.3, "440": 4.2, "445": 4.1, "450": 4, "455": 4, "460": 3.9, "465": 3.9, "470": 3.8, "475": 3.8, "480": 3.7, "485": 3.7, "490": 3.6, "495": 3.6, "500": 3.5}},
         {"name": "Elidinis' ward", "weight": 3, "minRaidLevel": 150},
         {"name": "Masori mask", "weight": 2, "minRaidLevel": 150},
         {"name": "Masori body", "weight": 2, "minRaidLevel": 150},

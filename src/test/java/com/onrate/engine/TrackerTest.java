@@ -289,7 +289,9 @@ public class TrackerTest
 		{
 			assertEquals(0, d.getUniques());
 		}
-		// the count, expected and dry streak are as before: 4 rings, streak restarted
+		// the count, expected and dry streak are as before: 4 rings, streak restarted (the ring was added on
+		// 25 Jun 2025: with 0 kills before it, every kill counts)
+		tracker.setKcAtChange("Deranged Archaeologist", "2025-06-25", 0);
 		RowStats ring = row(tracker.stats("Deranged Archaeologist", RAIDS), "Steel ring");
 		assertEquals(4, ring.getReceived());
 		assertEquals(40 * 3 / 131.0, ring.getExpected(), 1e-9);

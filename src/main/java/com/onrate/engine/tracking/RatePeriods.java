@@ -64,6 +64,12 @@ public final class RatePeriods
 			estimate = p == null || p.kcAtChange == null ? null : p.kcAtChange.get(day);
 		}
 
+		/** The drop was added that day: it didn't drop before. */
+		public boolean added()
+		{
+			return Rates.parse(before) == 0;
+		}
+
 		/** Neither seen nor estimated: the older kills could be on either side of this day. */
 		boolean open()
 		{
@@ -82,6 +88,12 @@ public final class RatePeriods
 				i + 1 < old.size() ? old.get(i + 1).rate : drop.getRate(), p, kc));
 		}
 		return changes;
+	}
+
+	/** True for a drop added to the boss in a later update (its first old rate is 0): the Immaculate mole skin. */
+	static boolean addedLater(DropDefinition drop)
+	{
+		return !drop.oldRates().isEmpty() && Rates.parse(drop.oldRates().get(0).rate) == 0;
 	}
 
 	/** True when some kill count at a change of this drop is unknown and there are older kills it matters for. */

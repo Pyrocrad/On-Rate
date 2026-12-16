@@ -34,16 +34,17 @@ public class AlsoFromNoteTest
 
 	private static String itemTip(RowStats row, BossStats stats) throws Exception
 	{
-		Method m = ExpectedDropsPanel.class.getDeclaredMethod("tooltip", RowStats.class, BossStats.class, String.class);
+		Method m = ExpectedDropsPanel.class.getDeclaredMethod("tooltip", RowStats.class, BossStats.class, String.class,
+			java.util.List.class, com.onrate.engine.stats.ItemTime.class, java.util.List.class);
 		m.setAccessible(true);
-		return (String) m.invoke(null, row, stats, "kill");
+		return (String) m.invoke(null, row, stats, "kill", java.util.Collections.emptyList(), null, java.util.Collections.emptyList());
 	}
 
 	private static String poolTip(SharedPool pool) throws Exception
 	{
-		Method m = ExpectedDropsPanel.class.getDeclaredMethod("poolTooltip", SharedPool.class, RowStats.class);
+		Method m = ExpectedDropsPanel.class.getDeclaredMethod("poolTooltip", SharedPool.class, RowStats.class, boolean.class);
 		m.setAccessible(true);
-		return (String) m.invoke(null, pool, pool.toRow());
+		return (String) m.invoke(null, pool, pool.toRow(), ExpectedDropsPanel.hasSplitMenu(pool, true));
 	}
 
 	@Test

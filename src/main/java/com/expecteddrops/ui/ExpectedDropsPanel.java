@@ -333,6 +333,12 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private boolean teamSplit = true;
 	/**
+	 * The box with the questions about your older kills, and no verdict at a group boss while your older teams
+	 * are unknown. Always on for players; the pixel parity test turns it off (the original counts them as solo).
+	 */
+	private boolean asks = true;
+	private boolean itemNames = true;
+	/**
 	 * The thin bar under the trip card's sentence. Off for players (the sentence and the rows say the same); the
 	 * pixel parity test turns it on, because the original panel still draws it.
 	 */
@@ -459,7 +465,6 @@ public class ExpectedDropsPanel extends PluginPanel
 	 * tooltip while focused. Nothing is drawn differently, and no name goes inside the bars. Always on for players;
 	 * the pixel parity test turns it off, because the original panel has no focusable rows.
 	 */
-	private boolean itemNames = true;
 	/** Saves the chosen item view (the same setting as Display > Item view). */
 	private Consumer<ItemView> setItemView = view -> { };
 	/** The View button on the account overview's Sort row, and the one on a boss page's Items line. */
@@ -467,6 +472,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	private final ViewChip bossViewChip = new ViewChip(view -> pickView(view));
 	/** Boss pages: the "ITEMS" line with the View button, and the key to the bars under it. */
 	private final JPanel itemsHeading = new JPanel();
+	private final Card askBox = new Card();
 	private final JLabel itemsLegend = new JLabel("bar = got · line = expected");
 	private final JLabel kcLabel = new JLabel();
 	private final JLabel syncLabel = new JLabel();
@@ -743,6 +749,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		// a click shows the next fact (see showTiles)
 		onClick(notableLabel, () -> nextFact());
 		top.add(notableLabel);
+		askBox.setBorder(new EmptyBorder(Theme.S, Theme.M, Theme.S, Theme.S));
+		top.add(askBox);
 		small(lastUniqueLabel);
 		muted(lastUniqueLabel);
 		left(lastUniqueLabel);
@@ -1574,6 +1582,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		accountViewChip.setView(o.getItemView());
 		bossViewChip.setView(o.getItemView());
 		hide(itemsHeading);
+		hide(askBox);
 		itemsLegend.setVisible(o.getItemView() == ItemView.TARGET_BARS);
 		tabsRow.setVisible(o.getItemView() == ItemView.DELVE_BARS);
 		syncLabel.setVisible(!account);
@@ -1620,15 +1629,15 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else if (delve)
 		{
-			kcLabel.setText(String.format(Locale.ROOT, "Total delves: %,d", stats.getKillCount()));
+			kcLabel.setText(fmt("Total delves: %,d", stats.getKillCount()));
 			levelsLabel.setText(levelTable(stats.getLevelCounts()));
 			levelsLabel.setVisible(true);
 		}
 		else
 		{
 			kcLabel.setText(stats.isKillCountKnown()
-				? String.format(Locale.ROOT, "%,d %s", stats.getKillCount(), Tracker.unit(stats.getBoss()))
-				: String.format(Locale.ROOT, "%,d %s tracked", stats.getKillCount(), Tracker.unit(stats.getBoss())));
+				? fmt("%,d %s", stats.getKillCount(), Tracker.unit(stats.getBoss()))
+				: fmt("%,d %s tracked", stats.getKillCount(), Tracker.unit(stats.getBoss())));
 			hide(levelsLabel);
 		}
 		String reminder = tracker.syncReminder(stats.getBoss().getName());
@@ -1689,26 +1698,38 @@ public class ExpectedDropsPanel extends PluginPanel
 			gray(verdictLabel);
 			verdictLabel.setToolTipText("<html><body style='width: " + Theme.TIP_WIDE + "px'>On Rate knows your kill count, but not the drops "
 				+ "you got before you installed it. Open the page below once and your verdict shows up.</body></html>");
-			summaryLabel.setText(any.getExpected() < 0.005 ? "" : String.format(Locale.ROOT, "%s %s expected by now",
+			summaryLabel.setText(any.getExpected() < 0.005 ? "" : fmt("%s %s expected by now",
 				formatExpected(any.getExpected()), raid ? "purples" : "uniques"));
 		}
 		else
 		{
 			showVerdict(any, Tracker.unit(stats.getBoss()));
 		}
-		double[] value = o.isGeValue() && !unsynced ? bossValue(stats) : null;
+		boolean noTeams = !unsynced && teamsUnknown(stats.getBoss().getName());
+		double[] value = o.isGeValue() && !unsynced && !noTeams ? bossValue(stats) : null;
 		List<RowStats> counted = new ArrayList<>();
 		for (int i = 0; i < stats.getDrops().size(); i++)
 		{
-			if (tracker.counts(stats.getBoss(), stats.getDrops().get(i)))
+			if (tracker.counts(stats.getBoss(), stats.getDrops().get(i)) && !stats.getRows().get(i).waiting())
 			{
 				counted.add(stats.getRows().get(i));
 			}
 		}
 		rangeHighAny = stats.rangeHigh() == null ? null : stats.rangeHigh().getAnyRow();
-		showTiles(unsynced || sharedOnly ? null : any, value, lastValueTip, raid ? "purples" : "uniques", counted, null,
+		showTiles(unsynced || sharedOnly || noTeams ? null : any, value, lastValueTip, raid ? "purples" : "uniques", counted, null,
 			moreFacts && !unsynced && !sharedOnly ? bossFacts(stats, counted, raid, delve) : Collections.emptyList(), true);
 		rangeHighAny = null;
+		if (noTeams)
+		{
+			uniquesTile.set("Team size?", Theme.TEXT_MUTED, fmt("%,d got", any.getReceived()), "", null);
+			verdictTiles.removeAll();
+			verdictTiles.setLayout(new GridLayout(1, 1));
+			verdictTiles.add(uniquesTile);
+			verdictTiles.setVisible(true);
+			hide(verdictLabel);
+			hide(summaryLabel);
+		}
+		renderAsk(stats, unit, asks && !unsynced);
 		lastHintTip = null;
 		String hint = unsynced ? null : settingsHint(stats);
 		Color hintColor = ColorScheme.LIGHT_GRAY_COLOR;
@@ -1736,7 +1757,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		renderBossPools(stats, o.getItemView());
 		// the ITEMS line and its View button only when the page drew rows that follow the view
 		itemsHeading.setVisible(viewButtons && viewApplies);
-		renderRateChanges(stats, unit);
 		renderHistory(stats, unit);
 		if (raid && raidExtras)
 		{
@@ -1776,7 +1796,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			{
 				int team = Math.max(1, raidSettings.get().teamSize("fractured"));
 				int learned = raidSettings.get().learnedRaids("fractured");
-				note.append(String.format(Locale.ROOT, "Raids On Rate didn't track use a team of %d ("
+				note.append(fmt("Raids On Rate didn't track use a team of %d ("
 					+ (learned > 0 ? "your usual team, from your last " + learned + " raids" : "<i>Fractured Archive team size</i>")
 					+ ") and an even share of the damage: "
 					+ "%.2f%% each. The team rolls %.2f%% (%.2f%% for a duo, more for each bigger team). "
@@ -1792,7 +1812,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else if (raid)
 		{
-			note.append(String.format(Locale.ROOT, "Assumes a %.1f%% chance of a purple per raid (change it under Raid purple chances in On Rate's settings).",
+			note.append(fmt("Assumes a %.1f%% chance of a purple per raid (change it under Raid purple chances in On Rate's settings).",
 				stats.getRaidUniqueChance() * 100));
 		}
 		String teamNote = stats.getBoss().getTeam() == null || stats.getBoss().isDetectTeam() ? null
@@ -1818,8 +1838,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			{
 				// fixed when On Rate started counting: the team it saw first
 				Double share = tracker.olderShare(stats.getBoss().getName());
-				olderNote = share == null || share <= 0 ? null
-					: String.format(Locale.ROOT, "Counted at the team On Rate first saw (%.1f players).", 1 / share);
+				olderNote = asks ? share == null ? older > 0 ? "Not counted until you enter your teams above." : null
+					: fmt("Counted as a team of %.1f.", 1 / share)
+					: share == null || share <= 0 ? null : fmt("Counted at the team On Rate first saw (%.1f players).", 1 / share);
 			}
 			note.append(teamSizeNote(seen, stats.getKillCount(), olderNote));
 		}
@@ -1910,7 +1931,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		if (boards > 0)
 		{
-			sb.append(String.format(Locale.ROOT, "<br><br>%,d raid%s used the real team size from the end-of-raid board instead of the setting. "
+			sb.append(fmt("<br><br>%,d raid%s used the real team size from the end-of-raid board instead of the setting. "
 				+ "ToB has no points: the team chance from the settings is divided by that team size.",
 				boards, boards == 1 ? "" : "s"));
 		}
@@ -1926,7 +1947,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		if (archives > 0)
 		{
-			sb.append(String.format(Locale.ROOT, "<br><br>%,d raid%s used the team On Rate counted around you at the end (%.1f players on average). "
+			sb.append(fmt("<br><br>%,d raid%s used the team On Rate counted around you at the end (%.1f players on average). "
 				+ "On Rate didn't see every fight of those raids, so each assumes an even share of the damage and no deaths.",
 				archives, archives == 1 ? "" : "s", players / (double) archives));
 		}
@@ -1997,19 +2018,19 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			String range = Texts.range(verdict, Verdict.labelOf(high.getLuck()));
 			uniquesTile.set(range, Palette.onRow(Palette.verdict(luck).brighter()),
-				String.format(Locale.ROOT, "%,d / %s – %s", any.getReceived(), formatExpected(any.getExpected()),
+				fmt("%,d / %s – %s", any.getReceived(), formatExpected(any.getExpected()),
 					formatExpected(high.getExpected())),
 				Texts.range(early ? "" : luckShort(any.getShares(), any.getReceived()), luckShort(high.getShares(), high.getReceived())),
 				new Tip("Uniques · " + range).line("A drop rate here changed in a game update, and On Rate doesn't know when "
 					+ "your kills from before it were. The range goes from all of them at the old rate to all at today's. Enter "
-					+ "your estimated kill counts under Rate changes for one verdict.", Theme.TEXT_MUTED).wide());
+					+ "your kc below for one verdict.", Theme.TEXT_MUTED).wide());
 			// no GP value tile: its verdict would be one end of the range only. The range gets the full width.
 			verdictTiles.setLayout(new GridLayout(1, 1, 4, 0));
 			verdictTiles.add(uniquesTile);
 			return;
 		}
-		Tip uniquesTip = new Tip(String.format(Locale.ROOT, "Uniques \u00b7 %s", verdict))
-			.row("Got", String.format(Locale.ROOT, "%,d %s", any.getReceived(),
+		Tip uniquesTip = new Tip(fmt("Uniques \u00b7 %s", verdict))
+			.row("Got", fmt("%,d %s", any.getReceived(),
 				any.getReceived() == 1 ? what.substring(0, what.length() - 1) : what))
 			.row("Expected by now", formatExpected(any.getExpected()));
 		if (early)
@@ -2024,7 +2045,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		uniquesTile.set(verdict,
 			early ? Theme.TEXT_MUTED : Palette.onRow((bossPage ? Palette.verdict(luck) : luckColor(luck)).brighter()),
-			String.format(Locale.ROOT, "%,d / %s%s", any.getReceived(), formatExpected(any.getExpected()), estimateNote == null ? "" : " est."),
+			fmt("%,d / %s%s", any.getReceived(), formatExpected(any.getExpected()), estimateNote == null ? "" : " est."),
 			early ? "Too few " + unitsOf(selectedPage()) : luckShort(any.getShares(), any.getReceived()),
 			uniquesTip
 				.note("Counts " + what + ", not their value: a twisted bow counts like a prayer scroll.")
@@ -2086,14 +2107,14 @@ public class ExpectedDropsPanel extends PluginPanel
 			verdictLabel.setText("No " + units + " yet");
 			gray(verdictLabel);
 			summaryLabel.setText(any.getReceived() == 0 && any.getExpected() <= 0 ? ""
-				: String.format(Locale.ROOT, "%,d unique%s \u00b7 %s expected", any.getReceived(), any.getReceived() == 1 ? "" : "s",
+				: fmt("%,d unique%s \u00b7 %s expected", any.getReceived(), any.getReceived() == 1 ? "" : "s",
 				formatExpected(any.getExpected())));
 			return;
 		}
 		verdictLabel.setText(verdict);
 		verdictLabel.setForeground(Palette.onRow(luckColor(luck).brighter()));
 		verdictLabel.setToolTipText(capital(sharesLine(any.getShares(), any.getReceived())) + ".");
-		summaryLabel.setText(String.format(Locale.ROOT, "<html>%,d unique%s \u00b7 %s expected<br>%s</html>",
+		summaryLabel.setText(fmt("<html>%,d unique%s \u00b7 %s expected<br>%s</html>",
 			any.getReceived(), any.getReceived() == 1 ? "" : "s", formatExpected(any.getExpected()),
 			capital(luckShort(any.getShares(), any.getReceived()))));
 	}
@@ -2388,14 +2409,14 @@ public class ExpectedDropsPanel extends PluginPanel
 			return "Your team size is counted from your next kill on (the players fighting with you). "
 				+ (olderNote == null ? "Until then every kill counts as solo." : "Until then: " + lowerFirst(olderNote));
 		}
-		String text = String.format(Locale.ROOT, "On Rate saw %,d of your kills, with %.1f players on average, "
+		String text = fmt("On Rate saw %,d of your kills, with %.1f players on average, "
 			+ "and gives you that share of each kill.", seen, players / seen);
 		int older = Math.max(0, kc - seen);
 		if (older > 0)
 		{
 			text += olderNote == null
-				? String.format(Locale.ROOT, " Your %,d earlier kill%s count as solo.", older, older == 1 ? "" : "s")
-				: String.format(Locale.ROOT, " Your %,d earlier kill%s: %s", older, older == 1 ? "" : "s", lowerFirst(olderNote));
+				? fmt(" Your %,d earlier kill%s count as solo.", older, older == 1 ? "" : "s")
+				: fmt(" Your %,d earlier kill%s: %s", older, older == 1 ? "" : "s", lowerFirst(olderNote));
 		}
 		return text;
 	}
@@ -2465,24 +2486,23 @@ public class ExpectedDropsPanel extends PluginPanel
 		StringBuilder tip = new StringBuilder("<html><body style='width: " + Theme.TIP_WIDE + "px'>");
 		if (!unsynced.isEmpty())
 		{
-			parts.add(String.format(Locale.ROOT, "%d boss%s not loaded yet", unsynced.size(), unsynced.size() == 1 ? "" : "es"));
+			parts.add(fmt("%d boss%s not loaded yet", unsynced.size(), unsynced.size() == 1 ? "" : "es"));
 			tip.append("<b>Not loaded yet</b>, so not counted: ").append(String.join(", ", unsynced))
 				.append(". On Rate knows the kill count but not your drops from before; open their collection log page once.<br><br>");
 		}
-		List<String> ranged = new ArrayList<>(tracker.rateRangeBosses());
+		List<String> ranged = new ArrayList<>(tracker.bossesToAsk());
 		ranged.removeAll(unsynced);
 		if (!ranged.isEmpty())
 		{
-			parts.add(String.format(Locale.ROOT, "%d boss%s with a drop left out", ranged.size(), ranged.size() == 1 ? "" : "es"));
-			tip.append("<b>Drop left out</b>: ").append(String.join(", ", ranged))
-				.append(". A drop rate there changed in a game update, and On Rate doesn't know when your kills from before it were. "
-					+ "That drop doesn't count here until you enter your estimated kill counts under Rate changes on the boss's page."
-					+ "<br><br>");
+			parts.add(fmt("%d boss%s with a question", ranged.size(), ranged.size() == 1 ? "" : "es"));
+			tip.append("<b>With a question</b>: ").append(String.join(", ", ranged))
+				.append(". Fill in the orange box on the boss's page. Until then the drop it asks about doesn't count here, "
+					+ "or the whole boss when it asks for your teams.<br><br>");
 		}
 		if (!hidden.isEmpty())
 		{
 			Collections.sort(hidden);
-			parts.add(String.format(Locale.ROOT, "+ %d boss%s too early to list", hidden.size(), hidden.size() == 1 ? "" : "es"));
+			parts.add(fmt("+ %d boss%s too early to list", hidden.size(), hidden.size() == 1 ? "" : "es"));
 			tip.append("<b>Too early to judge</b> (under 0.05 uniques expected), so not listed: ")
 				.append(String.join(", ", hidden)).append(". They still count in your account total.");
 		}
@@ -2548,10 +2568,10 @@ public class ExpectedDropsPanel extends PluginPanel
 				name.setBorder(new EmptyBorder(0, Theme.M, 0, 0));
 			}
 			line.add(name, BorderLayout.CENTER);
-			String color = String.format(Locale.ROOT, "#%06x", uniquesColor.getRGB() & 0xFFFFFF);
+			String color = fmt("#%06x", uniquesColor.getRGB() & 0xFFFFFF);
 			String mark = uniqueMarks
 				? Texts.uniquesMark(luck, d.getExpected(), FontManager.getRunescapeFont().canDisplay(Texts.MARK_MORE.charAt(0))) : "";
-			JLabel numbers = smallLabel(String.format(Locale.ROOT, "<html>%,d %s \u00b7 <font color='%s'>%,d%s%s</font></html>", d.getKills(),
+			JLabel numbers = smallLabel(fmt("<html>%,d %s \u00b7 <font color='%s'>%,d%s%s</font></html>", d.getKills(),
 				unitsHere,
 				color, d.getUniques(), isTotal ? (d.getUniques() == 1 ? " unique" : " uniques") : "",
 				mark.isEmpty() ? "" : " <font size='-2'>" + mark + "</font>"),
@@ -2559,8 +2579,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			numbers.setFont(FontManager.getRunescapeFont());
 			line.add(numbers, BorderLayout.EAST);
 			Tip dayTip = new Tip((isTotal ? "All bosses" : d.getBoss()) + ", " + title.toLowerCase(Locale.ROOT))
-				.row(capital(units), String.format(Locale.ROOT, "%,d", d.getKills()))
-				.row("Uniques", String.format(Locale.ROOT, "%,d", d.getUniques()))
+				.row(capital(units), fmt("%,d", d.getKills()))
+				.row("Uniques", fmt("%,d", d.getUniques()))
 				.row("Expected", "about " + formatExpected(d.getExpected()));
 			if (!Double.isNaN(luck) && d.getExpected() > 0)
 			{
@@ -2717,16 +2737,16 @@ public class ExpectedDropsPanel extends PluginPanel
 		String mark = clear && uniqueMarks
 			? Texts.uniquesMark(luck, total.getExpected(), FontManager.getRunescapeFont().canDisplay(Texts.MARK_MORE.charAt(0))) : "";
 		Tip tip = new Tip(title)
-			.row("Kills", String.format(Locale.ROOT, "%,d", total.getKills()))
-			.row("Uniques", String.format(Locale.ROOT, "%,d", total.getUniques()))
+			.row("Kills", fmt("%,d", total.getKills()))
+			.row("Uniques", fmt("%,d", total.getUniques()))
 			.row("Expected", "about " + formatExpected(total.getExpected()));
 		if (clear)
 		{
 			tip.row("Compared", capital(luckPercent(Poisson.shares(total.getUniques(), total.getExpected()), total.getUniques())), colour);
 		}
 		VerdictTile tile = new VerdictTile(title.toUpperCase(Locale.ROOT));
-		tile.set(String.format(Locale.ROOT, "%,d %s", total.getKills(), total.getKills() == 1 ? "kill" : "kills"), colour,
-			String.format(Locale.ROOT, "%,d %s%s", total.getUniques(), total.getUniques() == 1 ? "unique" : "uniques",
+		tile.set(fmt("%,d %s", total.getKills(), total.getKills() == 1 ? "kill" : "kills"), colour,
+			fmt("%,d %s%s", total.getUniques(), total.getUniques() == 1 ? "unique" : "uniques",
 				mark.isEmpty() ? "" : " " + mark),
 			"", tip.wide());
 		return tile;
@@ -2859,11 +2879,11 @@ public class ExpectedDropsPanel extends PluginPanel
 			JLabel name = smallLabel(d.getBoss(), Color.WHITE);
 			name.setFont(FontManager.getRunescapeFont());
 			text.add(name);
-			text.add(smallLabel(String.format(Locale.ROOT, "%,d %s", d.getKills(), unitsHere), ColorScheme.LIGHT_GRAY_COLOR));
+			text.add(smallLabel(fmt("%,d %s", d.getKills(), unitsHere), ColorScheme.LIGHT_GRAY_COLOR));
 			panel.add(text, BorderLayout.CENTER);
 			JPanel east = new JPanel(new GridLayout(2, 1, 0, 0));
 			clear(east);
-			JLabel count = smallLabel(String.format(Locale.ROOT, "%,d", d.getUniques()), colour);
+			JLabel count = smallLabel(fmt("%,d", d.getUniques()), colour);
 			count.setFont(FontManager.getRunescapeFont());
 			right(count);
 			east.add(count);
@@ -2873,8 +2893,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			panel.add(east, BorderLayout.EAST);
 			fullWidth(panel);
 			Tip tip = new Tip(d.getBoss() + ", last 7 days")
-				.row(capital(units), String.format(Locale.ROOT, "%,d", d.getKills()))
-				.row("Uniques", String.format(Locale.ROOT, "%,d", d.getUniques()))
+				.row(capital(units), fmt("%,d", d.getKills()))
+				.row("Uniques", fmt("%,d", d.getUniques()))
 				.row("Expected", "about " + formatExpected(d.getExpected()));
 			if (clear)
 			{
@@ -3112,11 +3132,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		String unit = boss == null ? "kills" : Tracker.unit(boss);
 		String where = h.getBoss() == null ? "several bosses" : h.getBoss();
 		JPanel panel = threeLineRow(r.getIconItem(), r.getLabel(), where,
-			String.format(Locale.ROOT, "%,d %s \u00b7 %s", r.getStreak(), unit, waitLuckShort(multiple, true)),
+			fmt("%,d %s \u00b7 %s", r.getStreak(), unit, waitLuckShort(multiple, true)),
 			Palette.onRow(luckColor(Math.exp(-multiple)).brighter()), "waiting");
 		Tip tip = new Tip(r.getLabel())
 			.row("Where", where)
-			.row("Without one", String.format(Locale.ROOT, "%,d %s, %s", r.getStreak(), unit, formatMultiple(multiple) + " the drop rate"))
+			.row("Without one", fmt("%,d %s, %s", r.getStreak(), unit, formatMultiple(multiple) + " the drop rate"))
 			.row("Luck", waitLuck(multiple));
 		addTimeRows(tip, timeOf(h.getBoss(), r.getIconItem()));
 		setTip(panel, tip.note("Still going: each " + (unit.endsWith("s") ? unit.substring(0, unit.length() - 1) : unit)
@@ -3169,7 +3189,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		panel.add(text, BorderLayout.CENTER);
 		fullWidth(panel);
 		Tip tip = new Tip(t.getBoss() + ", a finished trip")
-			.row(capital(units), String.format(Locale.ROOT, "%,d", t.getKills()))
+			.row(capital(units), fmt("%,d", t.getKills()))
 			.row("Uniques / expected", t.getReceived() + " / " + formatExpected(t.getExpected()));
 		if (early)
 		{
@@ -3269,7 +3289,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			for (KillEntry.DropEntry d : k.getDrops())
 			{
 				int at = k.getPartKc() != null && boss.hasParts() ? k.getPartKc() : k.getKc();
-				dropNames.add(new String[]{d.getName(), String.format(Locale.ROOT, "%s%s %,d",
+				dropNames.add(new String[]{d.getName(), fmt("%s%s %,d",
 					boss.hasParts() && k.getPart() != null && boss.getRaid() == null ? k.getPart() + " " : "", unit, at)});
 			}
 			if (dropsOnly && k.getDrops().isEmpty())
@@ -3296,13 +3316,13 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 			else
 			{
-				first = String.format(Locale.ROOT, "%,d", k.getPartKc() != null && raid ? k.getPartKc() : k.getKc());
+				first = fmt("%,d", k.getPartKc() != null && raid ? k.getPartKc() : k.getKc());
 				if (raid)
 				{
 					RaidRecord r = h.getRaid();
 					String mode = k.getPart() != null && !"Normal".equals(k.getPart()) ? shortMode(k.getPart()) + " " : "";
 					boolean archive = "fractured".equals(boss.getRaid());
-					String chance = Double.isNaN(h.getPurpleChance()) ? "" : String.format(Locale.ROOT, " \u00b7 %.1f%%", h.getPurpleChance() * 100);
+					String chance = Double.isNaN(h.getPurpleChance()) ? "" : fmt(" \u00b7 %.1f%%", h.getPurpleChance() * 100);
 					if (r == null)
 					{
 						middle = mode + (archive ? "not tracked" : "no points");
@@ -3310,7 +3330,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					else if (archive)
 					{
 						// your estimated contribution when On Rate saw every fight, else the team it counted
-						middle = (r.getContribution() >= 0 ? String.format(Locale.ROOT, "share %.0f/700", r.getContribution())
+						middle = (r.getContribution() >= 0 ? fmt("share %.0f/700", r.getContribution())
 							: r.getTeamSize() > 0 ? "team of " + r.getTeamSize() : "team unknown")
 							+ (r.getDeaths() > 0 ? " \u00b7 " + r.getDeaths() + " death" + (r.getDeaths() == 1 ? "" : "s") : "")
 							+ chance;
@@ -3318,7 +3338,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					else if (r.getPersonalPoints() > 0)
 					{
 						middle = mode + formatPoints(r.getPersonalPoints()) + " points"
-							+ (Double.isNaN(h.getPurpleChance()) ? "" : String.format(Locale.ROOT, " \u00b7 %.1f%%", h.getPurpleChance() * 100));
+							+ (Double.isNaN(h.getPurpleChance()) ? "" : fmt(" \u00b7 %.1f%%", h.getPurpleChance() * 100));
 					}
 					else
 					{
@@ -3367,7 +3387,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					{
 						dropTip.row("Where", whereName(boss, boss.getName(), k));
 					}
-					dropTip.row(capital(unit) + " count", String.format(Locale.ROOT, "%,d", byPart ? k.getPartKc() : k.getKc()))
+					dropTip.row(capital(unit) + " count", fmt("%,d", byPart ? k.getPartKc() : k.getKc()))
 						.row("When", daysAgo(k.getTime(), now));
 					if (!took.isEmpty())
 					{
@@ -3380,7 +3400,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					}
 					String tip = dropTip.wide();
 					rowsPanel.add(withRemoveMenu(byPart
-						? historyTwoLines(String.format(Locale.ROOT, "%,d", k.getPartKc()), d.getName(), Color.WHITE,
+						? historyTwoLines(fmt("%,d", k.getPartKc()), d.getName(), Color.WHITE,
 							k.getPart() + (after.isEmpty() ? "" : " \u00b7 " + after), multipleColor(d), tip)
 						: historyLine(first, d.getName(), after, Color.WHITE, multipleColor(d), tip),
 						boss.getName(), k, Collections.singletonList(d)));
@@ -3444,7 +3464,7 @@ public class ExpectedDropsPanel extends PluginPanel
 						hair(rowsPanel);
 						summary = true;
 					}
-					rowsPanel.add(cardRow(part.getName(), String.format(Locale.ROOT, "%.1f%%", a * 100), Color.WHITE, tip));
+					rowsPanel.add(cardRow(part.getName(), fmt("%.1f%%", a * 100), Color.WHITE, tip));
 				}
 			}
 			for (BossPart part : boss.getParts())
@@ -3456,10 +3476,10 @@ public class ExpectedDropsPanel extends PluginPanel
 		else if (!delve)
 		{
 			gapS(rowsPanel);
-			rowsPanel.add(cardRow("Seen", String.format(Locale.ROOT, "last %,d %s%s", seen, unit, seen == 1 ? "" : "s"), Color.WHITE, tip));
+			rowsPanel.add(cardRow("Seen", fmt("last %,d %s%s", seen, unit, seen == 1 ? "" : "s"), Color.WHITE, tip));
 			// a boss whose drops are all shared has no expected of its own
-			rowsPanel.add(cardRow("Uniques", boss.getDrops().isEmpty() ? String.format(Locale.ROOT, "%,d", drops)
-				: String.format(Locale.ROOT, "%,d (%s expected)", drops, formatExpected(stats.getAnyRow().getRate() * seen)), Color.WHITE, tip));
+			rowsPanel.add(cardRow("Uniques", boss.getDrops().isEmpty() ? fmt("%,d", drops)
+				: fmt("%,d (%s expected)", drops, formatExpected(stats.getAnyRow().getRate() * seen)), Color.WHITE, tip));
 			if (teamSplit && team)
 			{
 				addTeamSplitRow(stats);
@@ -3513,12 +3533,12 @@ public class ExpectedDropsPanel extends PluginPanel
 		List<String> parts = new ArrayList<>();
 		for (Map.Entry<Integer, Integer> e : buckets.entrySet())
 		{
-			parts.add(teamWord(e.getKey()) + ": " + String.format(Locale.ROOT, "%,d", e.getValue()));
+			parts.add(teamWord(e.getKey()) + ": " + fmt("%,d", e.getValue()));
 		}
 		int older = Math.max(0, kc - teamKills.values().stream().mapToInt(Integer::intValue).sum());
 		if (older > 0)
 		{
-			parts.add(String.format(Locale.ROOT, "Earlier: %,d", older));
+			parts.add(fmt("Earlier: %,d", older));
 		}
 		return String.join(" · ", parts);
 	}
@@ -3556,8 +3576,8 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private static String countsAs(double kills)
 	{
-		return Math.abs(kills - Math.rint(kills)) < 1e-9 ? String.format(Locale.ROOT, "%,d", Math.round(kills))
-			: String.format(Locale.ROOT, "%,.1f", kills);
+		return Math.abs(kills - Math.rint(kills)) < 1e-9 ? fmt("%,d", Math.round(kills))
+			: fmt("%,.1f", kills);
 	}
 
 	/** The hover of the Teams row: each size's kills and what they count as, and the total behind Expected. */
@@ -3577,16 +3597,16 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			String each = e.getKey() >= RaidInsights.TEAM_CAP ? "each a sixth or less"
 				: e.getKey() == 1 ? "each counts in full" : "each counts as 1/" + e.getKey();
-			tip.row(teamWord(e.getKey()), String.format(Locale.ROOT, "%,d kill%s, %s = %s",
+			tip.row(teamWord(e.getKey()), fmt("%,d kill%s, %s = %s",
 				e.getValue(), e.getValue() == 1 ? "" : "s", each, countsAs(counted.get(e.getKey()))));
 		}
 		int older = Math.max(0, kc - teamKills.values().stream().mapToInt(Integer::intValue).sum());
 		if (older > 0)
 		{
-			tip.row("Earlier", String.format(Locale.ROOT, "%,d kill%s from before On Rate counted teams = %s",
+			tip.row("Earlier", fmt("%,d kill%s from before On Rate counted teams = %s",
 				older, older == 1 ? "" : "s", countsAs(older * olderShare)));
 		}
-		tip.row("Counts as", String.format(Locale.ROOT, "%s of %,d kills", countsAs(teamSplitShared(teamKills, kc, olderShare)), kc));
+		tip.row("Counts as", fmt("%s of %,d kills", countsAs(teamSplitShared(teamKills, kc, olderShare)), kc));
 		tip.note("Expected uniques use this share of your kills. Pets and drops each player rolls for aren't scaled. "
 			+ "The team size is the " + (around ? "players around you" : "players seen fighting with you")
 			+ " at each kill, and sharing a kill evenly is an assumption.");
@@ -3769,7 +3789,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		RaidInsights.Setup recent = insights.getRecent();
 		long avg = recent != null && recent.getTimed() >= RaidInsights.MIN_TIMED ? recent.getAverageMillis() : -1;
 		String basis = recent != null
-			? String.format(Locale.ROOT, "your last %,d raid%s", recent.getRaids(), recent.getRaids() == 1 ? "" : "s")
+			? fmt("your last %,d raid%s", recent.getRaids(), recent.getRaids() == 1 ? "" : "s")
 			: "the settings (no raids recorded yet)";
 		renderLogTable(stats, "RAIDS LEFT FOR THE LOG",
 			"How many more raids it takes to have every unique you're missing, at how you raid now. "
@@ -3872,7 +3892,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			int kc = kills.getOrDefault(part.getName(), 0);
 			JLabel title = smallLabel(part.getName().toUpperCase(Locale.ROOT)
-				+ (kc > 0 ? String.format(Locale.ROOT, " (%,d kills)", kc) : ""), Theme.TEXT_MUTED);
+				+ (kc > 0 ? fmt(" (%,d kills)", kc) : ""), Theme.TEXT_MUTED);
 			left(title);
 			title.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
 			rowsPanel.add(title);
@@ -4315,10 +4335,10 @@ public class ExpectedDropsPanel extends PluginPanel
 				continue;
 			}
 			double value = gpTab ? s.getGpPerHour() : s.getChancePerHour();
-			String shown = gpTab ? "~" + Rates.gp(value) + "/h" : String.format(Locale.ROOT, "%.1f%%/h", value * 100);
+			String shown = gpTab ? "~" + Rates.gp(value) + "/h" : fmt("%.1f%%/h", value * 100);
 			String time = ChatTimes.format((int) s.getAverageMillis());
-			String detail = gpTab ? String.format(Locale.ROOT, "%.1f%%/h · %s avg", s.getChancePerHour() * 100, time)
-				: String.format(Locale.ROOT, "%.1f%% a raid · %s avg", s.getChancePerRaid() * 100, time);
+			String detail = gpTab ? fmt("%.1f%%/h · %s avg", s.getChancePerHour() * 100, time)
+				: fmt("%.1f%% a raid · %s avg", s.getChancePerRaid() * 100, time);
 			// the top row says what it is best at, a fact about your own raids, not advice
 			String tag = first && setups.size() > 1 ? (gpTab ? "MOST GP" : "FASTEST PURPLES") : null;
 			rowsPanel.add(setupRow(name, tag, shown, detail, s.getTimed() + " timed", max > 0 ? value / max : 0,
@@ -4388,13 +4408,13 @@ public class ExpectedDropsPanel extends PluginPanel
 	private static String setupTip(String name, RaidInsights.Setup s, boolean gp)
 	{
 		Tip tip = new Tip(name)
-			.row("Purple chance a raid", String.format(Locale.ROOT, "%.1f%%", s.getChancePerRaid() * 100))
-			.row("Raids", String.format(Locale.ROOT, "%,d", s.getRaids()))
-			.row("Timed raids", String.format(Locale.ROOT, "%,d", s.getTimed()));
+			.row("Purple chance a raid", fmt("%.1f%%", s.getChancePerRaid() * 100))
+			.row("Raids", fmt("%,d", s.getRaids()))
+			.row("Timed raids", fmt("%,d", s.getTimed()));
 		if (s.getTimed() > 0)
 		{
 			tip.row("Average time", ChatTimes.format((int) s.getAverageMillis()))
-				.row("Purple chance an hour", String.format(Locale.ROOT, "%.1f%%", s.getChancePerHour() * 100));
+				.row("Purple chance an hour", fmt("%.1f%%", s.getChancePerHour() * 100));
 			if (gp)
 			{
 				tip.row("GP value an hour", "~" + Rates.gp(s.getGpPerHour()));
@@ -4402,7 +4422,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		if (s.isEnough() && s.getChancePerHour() > 0)
 		{
-			tip.note(String.format(Locale.ROOT, "At this speed and these points, about 1 purple every %.0f hours of raiding.",
+			tip.note(fmt("At this speed and these points, about 1 purple every %.0f hours of raiding.",
 				1 / s.getChancePerHour()));
 		}
 		else
@@ -4458,7 +4478,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			else if ("fractured".equals(raid))
 			{
 				otherBest = b.getBiggestShare();
-				other = otherBest == null ? "–" : String.format(Locale.ROOT, "%.0f%%", otherBest.getValue() / 7);
+				other = otherBest == null ? "–" : fmt("%.0f%%", otherBest.getValue() / 7);
 			}
 			else
 			{
@@ -4506,7 +4526,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			RaidRecord r = best.getRaid();
 			if (r.getKc() > 0)
 			{
-				tip.row("Raid", String.format(Locale.ROOT, "%,d", r.getKc()));
+				tip.row("Raid", fmt("%,d", r.getKc()));
 			}
 			if (best.getSavedMillis() > 0)
 			{
@@ -4525,7 +4545,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			tip.row("Highest raid level", String.valueOf((int) bests.getHighestLevel().getValue()));
 		}
-		return tip.row("Raids", String.format(Locale.ROOT, "%,d", bests.getRaids())).small();
+		return tip.row("Raids", fmt("%,d", bests.getRaids())).small();
 	}
 
 	private void renderPointsOverTime(BossDefinition boss, RaidInsights insights)
@@ -4602,7 +4622,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			sum += chance ? p.getChance() : p.getPoints();
 		}
 		double avg = sum / points.size();
-		return chance ? String.format(Locale.ROOT, "%.1f%% avg", avg * 100) : formatPoints((int) Math.round(avg)) + " avg";
+		return chance ? fmt("%.1f%% avg", avg * 100) : formatPoints((int) Math.round(avg)) + " avg";
 	}
 
 	/**
@@ -4635,14 +4655,14 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			Tip tip = new Tip("Average time")
 				.row("Average", average)
-				.row("Counted", String.format(Locale.ROOT, "%,d", t.getCount()));
+				.row("Counted", fmt("%,d", t.getCount()));
 			if (pbPointer)
 			{
 				tip.line("Fastest per team size: see Personal bests.");
 			}
 			return tip.note("The time the game's chat gave for each kill or raid. Kills without a time message aren't counted.").wide();
 		}
-		String timed = String.format(Locale.ROOT, "%,d of %,d", t.getCount(), Math.max(seen, t.getCount()));
+		String timed = fmt("%,d of %,d", t.getCount(), Math.max(seen, t.getCount()));
 		Tip tip;
 		if (t.getCount() == 1)
 		{
@@ -4687,7 +4707,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		tip.note("Each level's own times, from the game's chat. Delves without a time message aren't counted. History keeps your last "
 			+ Tracker.MAX_KILLS + " delves, so \"fastest timed\" is not a personal best. 8+ lumps every deeper delve together.");
-		rowsPanel.add(cardRow("Time \u00b7 per level", String.format(Locale.ROOT, "%,d timed", timed), Color.WHITE, tip.wide()));
+		rowsPanel.add(cardRow("Time \u00b7 per level", fmt("%,d timed", timed), Color.WHITE, tip.wide()));
 	}
 
 	/**
@@ -4730,74 +4750,136 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/**
-	 * A boss with a drop whose rate changed (Belle's folly): the rates and their dates, and the player's
-	 * estimated kill count on each day, for the kills from before On Rate. Nothing for other bosses.
+	 * The box under the verdict: what On Rate can't know about the kills from before it, with a button per question.
+	 * Orange while something is open, grey with the answers after that; hidden when there is nothing to ask.
 	 */
-	private void renderRateChanges(BossStats stats, String unit)
+	private void renderAsk(BossStats stats, String unit, boolean show)
 	{
-		List<RatePeriods.Change> changes = tracker.rateChanges(stats.getBoss().getName());
-		if (changes.isEmpty() || stats.getKillCount() <= 0)
+		askBox.removeAll();
+		String boss = stats.getBoss().getName();
+		List<RatePeriods.Change> changes = tracker.rateChanges(boss);
+		changes.removeIf(c -> c.seenKc != null || c.olderKills <= 0);
+		int teams = tracker.olderTeamKills(boss);
+		Double share = tracker.olderShare(boss);
+		String text = null;
+		if (teams > 0 && share == null)
 		{
-			return;
-		}
-		gapM(rowsPanel);
-		JLabel title = smallLabel("RATE CHANGES", Theme.TEXT_MUTED);
-		left(title);
-		rowsPanel.add(title);
-		int older = changes.get(0).olderKills;
-		StringBuilder rates = new StringBuilder(html(changes.get(0).item) + ": " + changes.get(0).before);
-		boolean open = false;
-		for (RatePeriods.Change c : changes)
-		{
-			rates.append(" → ").append(c.after).append(" on ").append(changeDay(c.day));
-			open |= c.seenKc == null && c.estimate == null;
-		}
-		addHistoryNote(rates.toString());
-		if (older > 0)
-		{
-			addHistoryNote(String.format(Locale.ROOT, "On Rate saw your %ss from %s %,d. ", unit, unit, older + 1) + (open
-				? String.format(Locale.ROOT, "It doesn't know when your %,d older %ss were, so until you enter your kill counts below "
-					+ "it shows the range: all of them at the old rate to all at today's.", older, unit)
-				: String.format(Locale.ROOT, "Your %,d older %ss count at the rate of the period your estimates put them in.", older, unit)));
+			text = fmt("Your share of the drops depends on your team. On Rate counts it from now on, "
+				+ "but not for your %,d older %ss.", teams, unit);
 		}
 		for (RatePeriods.Change c : changes)
 		{
-			if (c.seenKc != null || older > 0)
+			if (c.estimate == null)
 			{
-				JLabel line = addHistoryNote(c.seenKc != null
-					? String.format(Locale.ROOT, "Your kc on %s: %,d (On Rate saw it)", changeDay(c.day), c.seenKc)
-					: "Your estimated kc on " + changeDay(c.day) + ": " + (c.estimate == null ? "<u>enter it</u>"
-					: String.format(Locale.ROOT, "%,d <u>change</u>", Math.min(c.estimate, older))));
-				if (c.seenKc == null)
-				{
-					hand(line);
-					onClick(line, () -> askKcAtChange(stats.getBoss().getName(), c, unit));
-				}
+				text = c.added() ? c.item + " only drops since " + changeDay(c.day) + ". It isn't counted until you enter your kc."
+					: c.item + " got more common" + (changes.size() > 1 ? " twice" : "") + ". Enter your kc for one clear verdict.";
 			}
 		}
-		if (older > 0)
+		askBox.setOutline(text == null ? Theme.OUTLINE : Theme.ACCENT);
+		if (text != null)
 		{
-			addHistoryNote("Find it on Wise Old Man or in old screenshots. A guess is fine.");
+			askBox.add(smallLabel(Theme.wrap(html(text), Theme.CARD_TEXT_WIDTH), Theme.TEXT));
 		}
+		for (RatePeriods.Change c : changes)
+		{
+			askRow("Kc on " + changeDay(c.day) + (c.estimate == null ? "" : fmt(": %,d", Math.min(c.estimate, c.olderKills))),
+				c.estimate == null, () -> askKcAtChange(boss, c, unit));
+		}
+		if (teams > 0)
+		{
+			askRow(share == null ? "Your teams" : fmt("Older %ss count as %,d solo", unit, Math.round(teams * share)),
+				share == null, () -> askTeams(boss, teams, unit));
+		}
+		askBox.setVisible(show && askBox.getComponentCount() > 0);
+	}
+
+	private void askRow(String text, boolean open, Runnable ask)
+	{
+		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
+		clear(row);
+		left(row);
+		row.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
+		row.add(smallLabel(text, open ? Theme.TEXT : Theme.TEXT_MUTED), BorderLayout.CENTER);
+		JButton button = new JButton(open ? "Enter" : "Change");
+		small(button);
+		button.setFocusPainted(false);
+		button.setMargin(new Insets(0, Theme.S, 0, Theme.S));
+		button.setForeground(open ? Theme.ACCENT : Theme.TEXT_MUTED);
+		button.addActionListener(e ->
+		{
+			ask.run();
+			save.run();
+			dropPendingNumbers();
+			refresh();
+		});
+		row.add(button, BorderLayout.EAST);
+		askBox.add(row);
 	}
 
 	/** Asks the player's estimated kill count on the day of a rate change; an empty box takes it away. */
 	private void askKcAtChange(String bossName, RatePeriods.Change c, String unit)
 	{
-		Object answer = JOptionPane.showInputDialog(this, "<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>Your estimated "
-			+ unit + " count on " + changeDay(c.day) + ", when " + html(c.item) + " went from " + c.before + " to " + c.after
-			+ String.format(Locale.ROOT, ".<br>From 0 to %,d (the %ss from before On Rate). A guess is fine; leave it empty to take it away.",
-			c.olderKills, unit) + "</body></html>", "Estimated kc", JOptionPane.PLAIN_MESSAGE, null, null,
-			c.estimate == null ? "" : String.valueOf(Math.min(c.estimate, c.olderKills)));
+		Object answer = JOptionPane.showInputDialog(this, Theme.wrap("Your " + unit + " count on " + changeDay(c.day) + ", when "
+			+ html(c.item) + (c.added() ? " was added" : " went from " + c.before + " to " + c.after)
+			+ fmt(".<br><br>From 0 to %,d (the %ss from before On Rate). Find it on Wise Old Man or in old screenshots. "
+			+ "A guess is fine; leave it empty to take it away.", c.olderKills, unit), Theme.DIALOG_WIDTH), "Your kc", JOptionPane.PLAIN_MESSAGE,
+			null, null, c.estimate == null ? "" : String.valueOf(Math.min(c.estimate, c.olderKills)));
 		if (answer != null)
 		{
-			// digits only ("1,150" is 1150); a number past the older kills counts as all of them
-			String text = answer.toString().replaceAll("[^0-9]", "");
-			tracker.setKcAtChange(bossName, c.day, text.isEmpty() ? null
-				: text.length() > 9 ? c.olderKills : Math.min(c.olderKills, Integer.parseInt(text)));
-			save.run();
-			dropPendingNumbers();
-			refresh();
+			tracker.setKcAtChange(bossName, c.day, answer.toString().matches("\\D*") ? null : digits(answer.toString(), c.olderKills));
+		}
+	}
+
+	/** The number in a text box, at most {@code max}: digits only ("1,150" is 1150), 0 when there are none. */
+	static int digits(String text, int max)
+	{
+		String d = text.replaceAll("\\D", "");
+		return d.isEmpty() ? 0 : d.length() > 9 ? max : Math.min(max, Integer.parseInt(d));
+	}
+
+	/** The players a team counts as, per box of the teams popup, and for a mass. */
+	private static final int[] TEAM_SIZES = {1, 2, 3, 5};
+	private static final int MASS_SIZE = 30;
+
+	/** The average share of a kill with {@code kills} per {@link #TEAM_SIZES}, and the rest of the older kills at masses. */
+	static double teamShare(int older, int[] kills)
+	{
+		int seen = 0;
+		double share = 0;
+		for (int i = 0; i < kills.length; i++)
+		{
+			seen += kills[i];
+			share += kills[i] / (double) TEAM_SIZES[i];
+		}
+		return (share + Math.max(0, older - seen) / (double) MASS_SIZE) / Math.max(1, Math.max(older, seen));
+	}
+
+	/** Asks about how many of the older kills were in which team. */
+	private void askTeams(String bossName, int older, String unit)
+	{
+		JPanel form = new JPanel(new GridLayout(0, 2, Theme.S, Theme.S));
+		JTextField[] boxes = new JTextField[TEAM_SIZES.length];
+		int[] kills = new int[boxes.length];
+		JLabel mass = new JLabel(fmt("%,d", older));
+		for (int i = 0; i < boxes.length; i++)
+		{
+			int at = i;
+			boxes[i] = new JTextField();
+			boxes[i].addCaretListener(e ->
+			{
+				kills[at] = digits(boxes[at].getText(), older);
+				mass.setText(fmt("%,d", Math.max(0, older - java.util.Arrays.stream(kills).sum())));
+			});
+			form.add(new JLabel(new String[]{"Solo", "Duo", "Trio", "Team of 4 to 6"}[i]));
+			form.add(boxes[i]);
+		}
+		form.add(new JLabel("Mass (the rest)"));
+		form.add(mass);
+		if (JOptionPane.showConfirmDialog(this, new Object[]{Theme.wrap("About how many were in each team? A guess is fine.", Theme.DIALOG_WIDTH), form},
+			fmt("Your %,d older %s %ss", older, bossName, unit), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
+			== JOptionPane.OK_OPTION)
+		{
+			tracker.setOlderShare(bossName, teamShare(older, kills));
 		}
 	}
 
@@ -4828,7 +4910,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else
 		{
-			title = String.format(Locale.ROOT, "%s %,d", capital(unit), k.getPartKc() != null && boss.getRaid() != null ? k.getPartKc() : k.getKc());
+			title = fmt("%s %,d", capital(unit), k.getPartKc() != null && boss.getRaid() != null ? k.getPartKc() : k.getKc());
 		}
 		Tip tip = new Tip(title);
 		if (boss.getRaid() != null)
@@ -4850,7 +4932,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			else if (archive)
 			{
 				tip.row("Your contribution", r.getContribution() < 0 ? "unknown: even share assumed"
-					: String.format(Locale.ROOT, "%.0f of 700 (estimated)", r.getContribution()));
+					: fmt("%.0f of 700 (estimated)", r.getContribution()));
 				tip.row("Team", r.getTeamSize() > 0 ? String.valueOf(r.getTeamSize()) : "not counted: Fractured Archive team size used");
 				if (r.getDeaths() > 0)
 				{
@@ -4858,7 +4940,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				}
 				if (!Double.isNaN(h.getPurpleChance()))
 				{
-					tip.row("Purple chance", String.format(Locale.ROOT, "%.2f%%", h.getPurpleChance() * 100));
+					tip.row("Purple chance", fmt("%.2f%%", h.getPurpleChance() * 100));
 				}
 				tip.note(r.getContribution() < 0
 					? "On Rate missed a fight of this raid, so it assumes an even share of the damage."
@@ -4868,11 +4950,11 @@ public class ExpectedDropsPanel extends PluginPanel
 			{
 				if (r.getPersonalPoints() > 0)
 				{
-					tip.row("Your points", String.format(Locale.ROOT, "%,d", r.getPersonalPoints()));
+					tip.row("Your points", fmt("%,d", r.getPersonalPoints()));
 				}
 				if (!Double.isNaN(h.getPurpleChance()))
 				{
-					tip.row("Purple chance", String.format(Locale.ROOT, "%.1f%%", h.getPurpleChance() * 100));
+					tip.row("Purple chance", fmt("%.1f%%", h.getPurpleChance() * 100));
 				}
 				tip.row("Team", String.valueOf(r.getTeamSize()));
 				if (r.getDeaths() > 0)
@@ -5243,7 +5325,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			.row("Time based on", sourceName(t.getSourceTag()))
 			.row("Per " + t.getUnit(), ItemTime.formatLong(t.getSecondsPerKill()))
 			.row("Chance per " + t.getUnit(), t.getChancePerKill() > 0
-				? String.format(Locale.ROOT, "1 in %,.0f", 1 / t.getChancePerKill()) : "-");
+				? fmt("1 in %,.0f", 1 / t.getChancePerKill()) : "-");
 		if (t.isLowConfidence())
 		{
 			tip.line("The wiki figure rests on a thin source.", Theme.TEXT_MUTED);
@@ -5520,7 +5602,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			rowsPanel.add(none);
 			return;
 		}
-		JLabel count = smallLabel(String.format(Locale.ROOT, "You have %d of the %d pets at your bosses", have.size(),
+		JLabel count = smallLabel(fmt("You have %d of the %d pets at your bosses", have.size(),
 			have.size() + dry.size()), ColorScheme.LIGHT_GRAY_COLOR);
 		left(count);
 		rowsPanel.add(count);
@@ -5593,7 +5675,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				}
 			}
 		}
-		itemTip.row("Got / expected", String.format(Locale.ROOT, "%d / %s", r.getReceived(), formatExpected(r.getExpected())));
+		itemTip.row("Got / expected", fmt("%d / %s", r.getReceived(), formatExpected(r.getExpected())));
 		if (h.isPet() && !r.isComplete())
 		{
 			itemTip.row("Chance of one by now", formatPercent(r.getChanceAtLeastOne()));
@@ -5634,7 +5716,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			hair(rowsPanel);
 			// the verdict stays the main reading; on the Items page "got / expected" sits beside the dot
 			rowsPanel.add(luckRow(r, tip, open, h.isPet() && !r.isComplete()
-				? String.format(Locale.ROOT, "%s \u00b7 %s", Verdict.labelOf(r.getLuck()), formatPercent(r.getChanceAtLeastOne())) : null,
+				? fmt("%s \u00b7 %s", Verdict.labelOf(r.getLuck()), formatPercent(r.getChanceAtLeastOne())) : null,
 				null, pets ? null : gotOfExpected(r)));
 		}
 	}
@@ -5698,7 +5780,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 			if (pool.isSplitNeedsAnswer() && splitMenu)
 			{
-				missingLines.add(String.format(Locale.ROOT, "Your collection log has %s %s On Rate didn't see drop, so it's counted "
+				missingLines.add(fmt("Your collection log has %s %s On Rate didn't see drop, so it's counted "
 					+ "with the other bosses again. Right-click it to say where %s came from.",
 					pool.getOlderCopies() == 1 ? "a" : String.valueOf(pool.getOlderCopies()),
 					pool.getOlderCopies() == 1 ? pool.getLabel() : pool.getLabel() + " copies",
@@ -5708,7 +5790,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			missing.remove(page);
 			if (!missing.isEmpty())
 			{
-				missingLines.add(String.format(Locale.ROOT, "%s also drops from %s. If you've killed %s, open %s log page%s so those kills count too.",
+				missingLines.add(fmt("%s also drops from %s. If you've killed %s, open %s log page%s so those kills count too.",
 					pool.getLabel(), joinAnd(missing), missing.size() == 1 ? "it" : "them",
 					missing.size() == 1 ? "its" : "their", missing.size() == 1 ? "" : "s"));
 			}
@@ -5778,7 +5860,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			DropDefinition drop = stats.getDrops().get(i);
 			RowStats row = stats.getRows().get(i);
-			long price = tracker.counts(stats.getBoss(), drop) ? Math.max(0, priceOf.applyAsLong(drop.getName())) : 0;
+			long price = tracker.counts(stats.getBoss(), drop) && !row.waiting() ? Math.max(0, priceOf.applyAsLong(drop.getName())) : 0;
 			if (price <= 0)
 			{
 				continue;
@@ -5849,7 +5931,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			return null;
 		}
-		return String.format(Locale.ROOT, "Your %s count as %s. Change it under <i>Team bosses</i> in the settings.",
+		return fmt("Your %s count as %s. Change it under <i>Team bosses</i> in the settings.",
 			which, share <= 0.5 + 1e-9 ? "duo kills" : "partly duo");
 	}
 
@@ -5902,13 +5984,13 @@ public class ExpectedDropsPanel extends PluginPanel
 		boolean theatre = "tob".equals(boss.getRaid());
 		String own = archive ? "share of the damage" : theatre ? "team size" : "points";
 		String later = archive ? "your own share of the damage" : theatre ? "the real team size" : "your own points";
-		lastHintTip = String.format(Locale.ROOT, "<html><body style='width: " + Theme.TIP_WIDE + "px'>%,d of your %,d raids have no %s On Rate could read "
+		lastHintTip = fmt("<html><body style='width: " + Theme.TIP_WIDE + "px'>%,d of your %,d raids have no %s On Rate could read "
 			+ "(raids from before you installed it, for example), so they use the purple chance from your settings. "
 			+ "Raids from now on use %s.%s<br><br>%s</body></html>",
 			fromSettings, stats.getKillCount(), own, later,
 			// Theatre of Blood has no points, so History has no average to show
 			theatre ? "" : " The average of your tracked raids is under History.", advice);
-		return String.format(Locale.ROOT, "%,d of %,d raids use the purple chance from your settings.", fromSettings, stats.getKillCount());
+		return fmt("%,d of %,d raids use the purple chance from your settings.", fromSettings, stats.getKillCount());
 	}
 
 	/** Hover text for the line {@link #settingsHint} returns. */
@@ -6034,11 +6116,6 @@ public class ExpectedDropsPanel extends PluginPanel
 	private boolean offersSplitMenu(SharedPool pool)
 	{
 		return hasSplitMenu(pool, pool.getOlderCopies() == 0 || !splitDestinations(pool).isEmpty());
-	}
-
-	private static String poolTooltip(SharedPool pool, RowStats row)
-	{
-		return poolTooltip(pool, row, hasSplitMenu(pool, true));
 	}
 
 	private static String poolTooltip(SharedPool pool, RowStats row, boolean splitMenu)
@@ -6201,9 +6278,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else
 		{
-			tip.row(capital(unitsOf(row.getLabel())), String.format(Locale.ROOT, "%,d", account.getKillCount(row.getLabel())));
+			tip.row(capital(unitsOf(row.getLabel())), fmt("%,d", account.getKillCount(row.getLabel())));
 		}
-		tip.row("Uniques", String.format(Locale.ROOT, "Got %d, expected %s", row.getReceived(), formatExpected(row.getExpected())));
+		tip.row("Uniques", fmt("Got %d, expected %s", row.getReceived(), formatExpected(row.getExpected())));
 		double luck = row.getLuck();
 		if (!Double.isNaN(luck))
 		{
@@ -6228,7 +6305,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		if (!row.isAny() && row.getDriestItem() != null)
 		{
-			tip.row("Driest right now", String.format(Locale.ROOT, "%s, %s the drop rate", row.getDriestItem(), formatMultiple(row.getDriestMultiple())));
+			tip.row("Driest right now", fmt("%s, %s the drop rate", row.getDriestItem(), formatMultiple(row.getDriestMultiple())));
 		}
 		if (!Double.isNaN(luck))
 		{
@@ -6273,19 +6350,31 @@ public class ExpectedDropsPanel extends PluginPanel
 			+ "or jars you don't care about), or to add a drop from before On Rate. Change the view with the View button above the items, or in the settings (Display).";
 	}
 
+	/** True while a group boss has no verdict because nobody knows the player's older teams. */
+	private boolean teamsUnknown(String boss)
+	{
+		return asks && tracker.olderShare(boss) == null && tracker.olderTeamKills(boss) > 0;
+	}
+
 	private void renderBossItems(BossStats stats, String unit, ItemView view)
 	{
-		viewApplies = true;
 		String bossName = stats.getBoss().getName();
+		boolean noTeams = teamsUnknown(bossName);
+		viewApplies = !noTeams;
 		List<RowStats> all = new ArrayList<>();
-		all.add(stats.getAnyRow());
+		if (!noTeams)
+		{
+			all.add(stats.getAnyRow());
+		}
+		// not judged until the player fills in the box above: greyed, last
+		List<RowStats> waiting = new ArrayList<>();
 		// items the player left out go last, in a section of their own
 		List<RowStats> leftOut = new ArrayList<>();
 		for (RowStats r : stats.getRows())
 		{
-			(tracker.isLeftOut(bossName, r.getIconItem()) ? leftOut : all).add(r);
+			(tracker.isLeftOut(bossName, r.getIconItem()) ? leftOut : noTeams || r.waiting() ? waiting : all).add(r);
 		}
-		switch (view)
+		switch (noTeams ? ItemView.TARGET_BARS : view)
 		{
 			case DELVE_BARS:
 				for (int i = 0; i < all.size(); i++)
@@ -6342,6 +6431,10 @@ public class ExpectedDropsPanel extends PluginPanel
 					rowsPanel.add(withLeaveOutMenu(targetRow(all.get(i), itemTooltip(all.get(i), stats, unit)), bossName, all.get(i), false));
 				}
 		}
+		for (RowStats r : waiting)
+		{
+			rowsPanel.add(withLeaveOutMenu(leftOutRow(r, null), bossName, r, false));
+		}
 		if (!leftOut.isEmpty())
 		{
 			gapM(rowsPanel);
@@ -6355,7 +6448,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 	}
 
-	/** A greyed line for an item the player left out: its name and got / expected, nothing judged. */
+	/** A greyed line for an item the player left out: its name and got / expected, nothing judged. No boss name: it waits for an answer. */
 	private JPanel leftOutRow(RowStats r, String bossName)
 	{
 		JPanel panel = new JPanel(new BorderLayout(4, 0));
@@ -6364,10 +6457,11 @@ public class ExpectedDropsPanel extends PluginPanel
 			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
 		left(panel);
 		panel.add(smallLabel(r.getShownLabel(), Theme.TEXT_MUTED), BorderLayout.CENTER);
-		panel.add(smallLabel(gotOfExpected(r), Theme.TEXT_MUTED), BorderLayout.EAST);
+		panel.add(smallLabel(bossName == null ? fmt("%,d got", r.getReceived()) : gotOfExpected(r), Theme.TEXT_MUTED),
+			BorderLayout.EAST);
 		maxHeight(panel, 22);
-		String tip = new Tip(r.getLabel())
-			.line(String.format(Locale.ROOT, "Got %d, expected %s", r.getReceived(), formatExpected(r.getExpected())))
+		String tip = bossName == null ? new Tip(r.getLabel()).line("Not counted until you fill in the box above.").small() : new Tip(r.getLabel())
+			.line(fmt("Got %d, expected %s", r.getReceived(), formatExpected(r.getExpected())))
 			.note("Left out of " + bossName + "'s verdicts, the account overview, the Items tab and dry messages. "
 				+ "Right-click to count it again.")
 			.wide();
@@ -6517,7 +6611,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 			catch (ParseException ex)
 			{
-				JOptionPane.showMessageDialog(this, "That isn't a number between 1 and " + String.format(Locale.ROOT, "%,d", model.getMaximum()) + ".",
+				JOptionPane.showMessageDialog(this, "That isn't a number between 1 and " + fmt("%,d", model.getMaximum()) + ".",
 					"I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
 				continue;
 			}
@@ -6526,8 +6620,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			int partLimit = tracker.pastDropLimit(bossName, part);
 			if (hasParts && kc > partLimit)
 			{
-				JOptionPane.showMessageDialog(this, "Your " + part + " count is " + String.format(Locale.ROOT, "%,d", partLimit) + ", so "
-					+ String.format(Locale.ROOT, "%,d", kc) + " is too high for it.", "I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
+				JOptionPane.showMessageDialog(this, "Your " + part + " count is " + fmt("%,d", partLimit) + ", so "
+					+ fmt("%,d", kc) + " is too high for it.", "I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
 				continue;
 			}
 			PastDropResult result = tracker.tryAddPastDrop(bossName, r.getIconItem(), kc, only || first.isSelected(), part);
@@ -6542,7 +6636,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				}
 				break;
 			}
-			String where = unit + " " + String.format(Locale.ROOT, "%,d", kc) + (part == null ? "" : " of " + part);
+			String where = unit + " " + fmt("%,d", kc) + (part == null ? "" : " of " + part);
 			String message;
 			switch (result)
 			{
@@ -7202,12 +7296,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		return Card.row(panel);
 	}
 
-	/** Account row: boss picture, then a luck bar with the boss name and its verdict. */
-	private JPanel luckRow(RowStats r, String tip, Runnable onClick)
-	{
-		return luckRow(r, tip, onClick, null);
-	}
-
 	/**
 	 * A boss or item row: picture, name and the verdict in its colour, and under them where you
 	 * sit on the dry-to-spooned scale. Luck is a marker on a scale, never a fill, so it can't be
@@ -7430,13 +7518,13 @@ public class ExpectedDropsPanel extends PluginPanel
 			double m = r.getStreakMultiple();
 			double p = -Math.expm1(-m);
 			ring.set(p, luckColor(Math.exp(-m)));
-			sub = String.format(Locale.ROOT, "%.0f%% so far", p * 100);
+			sub = fmt("%.0f%% so far", p * 100);
 		}
 		else
 		{
 			double p = r.getChanceAtLeastOne();
 			ring.set(p, luckColor(r.getLuck()));
-			sub = String.format(Locale.ROOT, "%.0f%% by now", p * 100);
+			sub = fmt("%.0f%% by now", p * 100);
 		}
 		if (r.isAny())
 		{
@@ -7556,9 +7644,6 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 		};
 		applyTip(panel, tip, click);
-		if (onClick != null)
-		{
-		}
 	}
 
 	private static void applyTip(Component c, String tip, MouseAdapter click)
@@ -7631,7 +7716,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		clear(head);
 		left(head);
 		head.add(smallLabel("THIS TRIP", Theme.TEXT_MUTED), BorderLayout.WEST);
-		head.add(smallLabel(minutes >= 60 ? String.format(Locale.ROOT, "%dh %02dm", minutes / 60, minutes % 60) : minutes + " min",
+		head.add(smallLabel(minutes >= 60 ? fmt("%dh %02dm", minutes / 60, minutes % 60) : minutes + " min",
 			ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
 		card.add(head);
 		gapS(card);
@@ -7650,13 +7735,13 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else if (tripEarlyNow)
 		{
-			sentence = String.format(Locale.ROOT, "%s, %s expected. Too little expected so far to tell dry from lucky.",
+			sentence = fmt("%s, %s expected. Too little expected so far to tell dry from lucky.",
 				trip.getReceived() == 0 ? "No uniques" : trip.getReceived() == 1 ? "1 unique" : trip.getReceived() + " uniques",
 				formatExpected(trip.getExpected()));
 		}
 		else
 		{
-			sentence = String.format(Locale.ROOT, "%s, %s expected. %s for a trip like this.",
+			sentence = fmt("%s, %s expected. %s for a trip like this.",
 				trip.getReceived() == 0 ? "No uniques" : trip.getReceived() == 1 ? "1 unique" : trip.getReceived() + " uniques",
 				formatExpected(trip.getExpected()),
 				capital(luckPercent(trip.getShares(), trip.getReceived())));
@@ -7677,8 +7762,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		double perHour = trip.getKillsPerHour();
 		String capUnits = Character.toUpperCase(units.charAt(0)) + units.substring(1);
 		String killsLabel = Double.isNaN(perHour) ? capUnits : capUnits + " \u00b7 per hour";
-		String killsValue = Double.isNaN(perHour) ? String.format(Locale.ROOT, "%,d", trip.getKills())
-			: String.format(Locale.ROOT, "%,d \u00b7 %.0f/h", trip.getKills(), perHour);
+		String killsValue = Double.isNaN(perHour) ? fmt("%,d", trip.getKills())
+			: fmt("%,d \u00b7 %.0f/h", trip.getKills(), perHour);
 		String uniquesValue = trip.getReceived() + " / " + formatExpected(trip.getExpected());
 		if (boxes)
 		{
@@ -7716,7 +7801,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		// the shared items it also drops, counted in the totals above
 		if (!trip.getSharedNames().isEmpty())
 		{
-			card.add(cardRow("Shared items", String.format(Locale.ROOT, "%d got \u00b7 %s expected", trip.getSharedReceived(),
+			card.add(cardRow("Shared items", fmt("%d got \u00b7 %s expected", trip.getSharedReceived(),
 				formatExpected(trip.getSharedExpected())), Color.WHITE,
 				"<html><body style='width: " + Theme.TIP_WIDE + "px'>Items other bosses drop too (" + html(String.join(", ", trip.getSharedNames()))
 				+ "). They can drop here, so the trip counts them.</body></html>"));
@@ -7729,11 +7814,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (!Double.isNaN(perHour)
 			&& (perKill > 0 || !Double.isNaN(tripValue) && uniqueValuePerKill(bossName) > 0))
 		{
-			String worthTip = String.format(Locale.ROOT, "<html><body style='width: " + Theme.TIP_WIDE + "px'>About %s per %s at this trip's speed. "
+			String worthTip = fmt("<html><body style='width: " + Theme.TIP_WIDE + "px'>About %s per %s at this trip's speed. "
 				+ "Only uniques count (not bones, hides or other loot), so this isn't your full GP per hour. "
 				+ "Pets and most jars count as 0 GP.%s</body></html>",
 				Rates.gp(perKill), units.substring(0, units.length() - 1), mainValueNote(bossName));
-			card.add(cardRow("Unique value", String.format(Locale.ROOT, "~%s/h expected", Rates.gp(perKill * perHour)),
+			card.add(cardRow("Unique value", fmt("~%s/h expected", Rates.gp(perKill * perHour)),
 				Color.WHITE, worthTip));
 		}
 
@@ -7802,8 +7887,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			long days = ChronoUnit.DAYS.between(
 				Instant.ofEpochMilli(last.time).atZone(zone).toLocalDate(), today);
-			String when = days <= 0 ? "today" : days == 1 ? "yesterday" : String.format(Locale.ROOT, "%,d days ago", days);
-			text = String.format(Locale.ROOT, "Last unique %s: %s (%s).", when, last.item, last.boss);
+			String when = days <= 0 ? "today" : days == 1 ? "yesterday" : fmt("%,d days ago", days);
+			text = fmt("Last unique %s: %s (%s).", when, last.item, last.boss);
 		}
 		else
 		{
@@ -7967,7 +8052,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else if (killed > 0)
 		{
-			status = String.format(Locale.ROOT, "Load %d boss%s you killed", killed, killed == 1 ? "" : "es");
+			status = fmt("Load %d boss%s you killed", killed, killed == 1 ? "" : "es");
 		}
 		else if (done == 0)
 		{
@@ -7975,7 +8060,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		else
 		{
-			status = String.format(Locale.ROOT, "Collection log: %d page%s loaded", done, done == 1 ? "" : "s");
+			status = fmt("Collection log: %d page%s loaded", done, done == 1 ? "" : "s");
 		}
 		setupHeader.setText((setupExpanded ? "\u25be " : "\u25b8 ") + status + (setupExpanded ? "" : " (show)"));
 		setupHeader.setForeground(statusColor);
@@ -8124,11 +8209,11 @@ public class ExpectedDropsPanel extends PluginPanel
 			double progress = expected - number;
 			if (name != null)
 			{
-				bar.set(progress, Theme.PROGRESS, name, String.format(Locale.ROOT, "%.0f%%", progress * 100));
+				bar.set(progress, Theme.PROGRESS, name, fmt("%.0f%%", progress * 100));
 			}
 			else
 			{
-				bar.set(progress, Theme.PROGRESS, String.format(Locale.ROOT, "%.1f%%", progress * 100));
+				bar.set(progress, Theme.PROGRESS, fmt("%.1f%%", progress * 100));
 			}
 		}
 		else
@@ -8175,12 +8260,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		bar.setToolTipText(tip);
 		icon.setToolTipText(tip);
 		count.setToolTipText(tip);
-		if (onClick != null)
-		{
-		}
-		else if (itemNames && !row.isAny())
-		{
-		}
 		return Card.row(panel);
 	}
 
@@ -8190,7 +8269,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	static String summary(RowStats row)
 	{
-		String text = String.format(Locale.ROOT, "You got <b>%d</b> where %s was expected.", row.getReceived(),
+		String text = fmt("You got <b>%d</b> where %s was expected.", row.getReceived(),
 			formatExpected(row.getExpected()));
 		if (Double.isNaN(row.getLuck()))
 		{
@@ -8210,11 +8289,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		// "64% have none" is in the split of players below
 		return text;
-	}
-
-	private static String tooltip(RowStats row, BossStats stats, String unit)
-	{
-		return tooltip(row, stats, unit, Collections.emptyList());
 	}
 
 	/** Every item's average time, by boss and item, for the hovers: worked out once per redraw. */
@@ -8380,11 +8454,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 	}
 
-	private static String tooltip(RowStats row, BossStats stats, String unit, List<String[]> dropLuck)
-	{
-		return tooltip(row, stats, unit, dropLuck, null);
-	}
-
 	private static String tooltip(RowStats row, BossStats stats, String unit, List<String[]> dropLuck,
 		ItemTime time)
 	{
@@ -8441,7 +8510,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		String multiple = rateMultiple(row);
 		if (multiple != null)
 		{
-			tip.row(row.isAny() ? "Without a unique" : "Without one", String.format(Locale.ROOT, "%,d %s, %s", kills, units, multiple));
+			tip.row(row.isAny() ? "Without a unique" : "Without one", fmt("%,d %s, %s", kills, units, multiple));
 		}
 		if (oneRate && row.getRate() > 0)
 		{
@@ -8454,7 +8523,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				half = Math.min(half, sure);
 				most = Math.min(most, sure);
 			}
-			tip.row("From none, 50% / 90% takes", String.format(Locale.ROOT, "%,d / %,d %ss", half, most, unit));
+			tip.row("From none, 50% / 90% takes", fmt("%,d / %,d %ss", half, most, unit));
 		}
 		addTimeRows(tip, time, row.isAny() ? "Time to get a unique" : "Time to get one");
 		if (!setupRows.isEmpty())
@@ -8514,8 +8583,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (row.getFastest() != null)
 		{
 			tip.note(row.getFastest().equals(row.getLongest())
-				? String.format(Locale.ROOT, "Since On Rate: one drop took %,d %s.", row.getFastest(), unit + (row.getFastest() == 1 ? "" : "s"))
-				: String.format(Locale.ROOT, "Since On Rate: fastest drop after %,d %s, longest after %,d.", row.getFastest(),
+				? fmt("Since On Rate: one drop took %,d %s.", row.getFastest(), unit + (row.getFastest() == 1 ? "" : "s"))
+				: fmt("Since On Rate: fastest drop after %,d %s, longest after %,d.", row.getFastest(),
 					unit + (row.getFastest() == 1 ? "" : "s"), row.getLongest()));
 		}
 		boolean ownDrop = drop != null && stats.getBoss().getDrops().contains(drop);
@@ -8534,7 +8603,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (multiple != null)
 		{
 			// a dry spell says nothing about the next one
-			tip.note(String.format(Locale.ROOT, "Each %s is its own roll. Going without one does not make the next more likely.", unit));
+			tip.note(fmt("Each %s is its own roll. Going without one does not make the next more likely.", unit));
 		}
 		return tip.wide();
 	}
@@ -8569,7 +8638,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private static String formatWeight(double w)
 	{
-		return w == Math.rint(w) ? String.format(Locale.ROOT, "%,d", (long) w) : String.format(Locale.ROOT, "%.1f", w);
+		return w == Math.rint(w) ? fmt("%,d", (long) w) : fmt("%.1f", w);
 	}
 
 	/** See {@link Texts#plainLuck}. */

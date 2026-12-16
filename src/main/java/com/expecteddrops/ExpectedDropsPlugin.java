@@ -729,9 +729,6 @@ public class ExpectedDropsPlugin extends Plugin
 		{
 			book.refresh(false);
 		}
-		if (fromKill)
-		{
-		}
 		ExpectedDropsPanel p = panel;
 		if (p == null || pc == null)
 		{

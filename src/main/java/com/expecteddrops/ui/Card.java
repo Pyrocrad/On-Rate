@@ -14,8 +14,8 @@ import javax.swing.border.*;
 import net.runelite.client.ui.ColorScheme;
 
 /**
- * The box the verdict tiles are drawn in, for the rest of the panel: a rounded card with a hairline outline and,
- * only when it shows a verdict, a coloured top edge. A list of rows goes into one card with a thin line between
+ * The box the verdict tiles are drawn in, for the rest of the panel: a rounded card with a hairline outline.
+ * A list of rows goes into one card with a thin line between
  * rows (see {@link #box}). With the look turned off ({@link #setBoxed}) it is a plain panel again, so the pixel
  * test can compare the page with the original.
  */
@@ -28,8 +28,7 @@ class Card extends JPanel
 	private static final int ARC = 8;
 
 	private boolean boxed = true;
-	/** The coloured top edge, or null for none. */
-	private Color edge;
+	private Color outline = Theme.OUTLINE;
 
 	Card()
 	{
@@ -54,11 +53,10 @@ class Card extends JPanel
 		return boxed;
 	}
 
-	/** The coloured top edge, as on the verdict tiles; null for none. */
-	void setEdge(Color edge)
+	/** The colour of the line around the card. */
+	void setOutline(Color outline)
 	{
-		this.edge = edge;
-		repaint();
+		this.outline = outline;
 	}
 
 	@Override
@@ -83,7 +81,7 @@ class Card extends JPanel
 		g.dispose();
 	}
 
-	/** The rows are square: after they are drawn, round the corners off again and draw the outline and edge. */
+	/** The rows are square: after they are drawn, round the corners off again and draw the outline. */
 	@Override
 	public void paint(Graphics graphics)
 	{
@@ -101,14 +99,7 @@ class Card extends JPanel
 		outside.subtract(new Area(shape));
 		g.setColor(behind());
 		g.fill(outside);
-		if (edge != null)
-		{
-			g.setClip(shape);
-			g.setColor(edge);
-			g.fillRect(0, 0, w, 2);
-			g.setClip(null);
-		}
-		g.setColor(Theme.OUTLINE);
+		g.setColor(outline);
 		g.drawRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
 		g.dispose();
 	}

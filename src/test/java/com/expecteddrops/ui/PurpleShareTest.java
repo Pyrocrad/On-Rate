@@ -37,8 +37,6 @@ public class PurpleShareTest
 	{
 		assertEquals("5 of 15", share("The Fractured Archive", "Rondache"));
 		assertEquals("1 of 15", share("The Fractured Archive", "Obligator (uncharged)"));
-		// Entry Mode has no purples, so ToB's share is the same in every mode that has them
-		assertEquals("8 of 19", share("Theatre of Blood", "Avernic defender hilt"));
 	}
 
 	@Test
@@ -46,6 +44,8 @@ public class PurpleShareTest
 	{
 		// out of 60 in normal mode, 56 in Challenge Mode
 		assertNull(share("Chambers of Xeric", "Twisted bow"));
+		// the hilt is 8 of 19, but 7 of 18 in Hard Mode, which changes every other item's share too
+		assertNull(share("Theatre of Blood", "Avernic defender hilt"));
 		// ToA's weights move with the raid level
 		assertNull(share("Tombs of Amascut", "Osmumten's fang"));
 		// rolled on its own

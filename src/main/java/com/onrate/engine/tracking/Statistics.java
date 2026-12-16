@@ -193,6 +193,23 @@ final class Statistics
 		return s == null ? Double.NaN : s.getAnyRow().getExpected();
 	}
 
+	/**
+	 * Group bosses without a team setting (Nex): the kills from before On Rate counted teams; 0 for other bosses.
+	 * Without {@link BossProgress#olderShare} nobody knows your share of them, so the boss has no verdict yet.
+	 */
+	int olderTeamKills(BossDefinition boss)
+	{
+		BossProgress p = boss == null ? null : ctx.state().peek(boss.getName());
+		return p == null || !boss.isDetectTeam() || boss.getTeam() != null ? 0
+			: Math.max(0, currentKc(boss) - sum(p.teamKills.values()));
+	}
+
+	/** True while a group boss needs the player's older teams. */
+	boolean teamsUnknown(BossDefinition boss)
+	{
+		return olderTeamKills(boss) > 0 && ctx.state().peek(boss.getName()).olderShare == null;
+	}
+
 	int currentKc(BossDefinition boss)
 	{
 		BossStats s = stats(boss.getName(), ctx.settings());
@@ -511,9 +528,11 @@ final class Statistics
 			double expected;
 			double rate;
 			boolean sureDropped = false;
-			// a drop whose rate changed, in the account overview while the older kills' periods are unknown:
-			// nothing expected or received
+			// a drop whose rate changed, in the account overview while the older kills' periods are unknown (or on
+			// its boss page too when it was added later): nothing expected, and not in the totals
 			boolean out = false;
+			// the kills it could drop from, for its dry streak
+			int since = kc;
 			if (parts != null)
 			{
 				expected = 0;
@@ -567,8 +586,11 @@ final class Statistics
 					// each kill at the rate of its day (Belle's folly was 1/400, then 1/256, now 1/75). The row's rate
 					// stays today's: dry streaks, History and what's to come are about kills now.
 					// the account overview (mode null) leaves it out while the older kills' periods are unknown
-					out = mode == null && RatePeriods.open(drop, progress, kc);
-					expected = out ? 0 : expected * RatePeriods.weightedKills(drop, progress, kc, mode) / kc;
+					boolean later = RatePeriods.addedLater(drop);
+					out = (mode == null || later) && RatePeriods.open(drop, progress, kc);
+					double weighted = out ? 0 : RatePeriods.weightedKills(drop, progress, kc, mode);
+					expected *= weighted / kc;
+					since = later && !out ? (int) weighted : kc;
 				}
 				Integer sure = drop.getGuaranteedAt();
 				if (sure != null && kc >= sure)
@@ -583,7 +605,7 @@ final class Statistics
 			int received = split != null ? split : 0;
 			// No kills here: anything in the log came from elsewhere (an occult necklace
 			// from a regular smoke devil...), so it doesn't count for this boss.
-			if (!out && split == null && progress != null && kc > 0)
+			if (!(out && mode == null) && split == null && progress != null && kc > 0)
 			{
 				for (String name : drop.getAllNames())
 				{
@@ -619,14 +641,14 @@ final class Statistics
 				{
 					row.withStreak(Math.max(0, kc - last), true);
 				}
-				else if (received == 0 && progress != null && progress.clogSynced
+				else if (!out && received == 0 && progress != null && progress.clogSynced
 					&& !catalog.isClogShared(BossCatalog.normalize(drop.getName())))
 				{
-					row.withStreak(kc, true);
+					row.withStreak(since, true);
 				}
 				else if (progress != null && progress.trackingStartKc != null)
 				{
-					row.withStreak(Math.max(0, kc - progress.trackingStartKc), false);
+					row.withStreak(Math.min(since, Math.max(0, kc - progress.trackingStartKc)), false);
 				}
 			}
 			if (drop.getMax() > 0)
@@ -655,8 +677,9 @@ final class Statistics
 				}
 				row.withRecords(fastest, longest);
 			}
+			row.setWaiting(out);
 			rows.add(row);
-			if (counts(boss, drop, progress))
+			if (!out && counts(boss, drop, progress))
 			{
 				// For once-only items the total counts the chance of having one by now.
 				anyExpected += drop.getMax() > 0 ? Poisson.expectedCapped(expected, drop.getMax()) : expected;
@@ -753,7 +776,9 @@ final class Statistics
 		{
 			BossStats s = cachedStats(boss.getName(), raids, cache);
 			RowStats any = s.getAnyRow();
-			boolean skipped = s.getDrops().isEmpty() || s.getKillCount() <= 0 || syncReminder(boss.getName()) != null;
+			boolean unread = syncReminder(boss.getName()) != null;
+			// a group boss whose older teams are unknown waits for the player's answer on its page
+			boolean skipped = s.getDrops().isEmpty() || s.getKillCount() <= 0 || unread || teamsUnknown(boss);
 			if (skipped)
 			{
 				// a shared item split per boss still counts, as it did while shared
@@ -762,15 +787,14 @@ final class Statistics
 					splitLeftovers.add(s.getRows().get(i));
 				}
 			}
-			if (s.getDrops().isEmpty() || s.getKillCount() <= 0)
+			if (skipped)
 			{
-				continue;
-			}
-			if (syncReminder(boss.getName()) != null)
-			{
-				// kills known, drops from before On Rate not: it would only drag the account
-				// towards dry, so it waits until its log page is opened
-				unsynced.add(boss.getName());
+				if (unread && !s.getDrops().isEmpty() && s.getKillCount() > 0)
+				{
+					// kills known, drops from before On Rate not: it would only drag the account
+					// towards dry, so it waits until its log page is opened
+					unsynced.add(boss.getName());
+				}
 				continue;
 			}
 			RowStats bossRow = new RowStats(boss.getName(), iconFor(boss), 0, any.getExpected(), any.getReceived(), false)
