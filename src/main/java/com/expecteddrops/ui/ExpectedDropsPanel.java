@@ -226,8 +226,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		else if (!done)
 		{
 			double now = RowStats.chanceAll(items, 1);
+			// no line under it: early on "under 1%" at almost every boss says nothing (the EKC is in the dropdown)
 			luck = RowStats.finishLuck(false, now);
-			under = capital(shareOf(now)) + " of players would have it all by now" + ekc;
 			List<String> names = new ArrayList<>();
 			for (RowStats r : items)
 			{

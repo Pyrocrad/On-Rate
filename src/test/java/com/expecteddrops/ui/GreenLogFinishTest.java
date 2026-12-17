@@ -73,7 +73,7 @@ public class GreenLogFinishTest
 	public void theLastItemGetsAChasingCard() throws Exception
 	{
 		String page = page(vorkath(0));
-		assertTrue(page, page.contains("of players would have it all by now"));
+		assertFalse(page, page.contains("would have it all by now"));
 		assertTrue(page, page.contains("CHASING") && page.contains("Skeletal visage"));
 		assertTrue(page, page.contains("4,000 kills without one"));
 	}
