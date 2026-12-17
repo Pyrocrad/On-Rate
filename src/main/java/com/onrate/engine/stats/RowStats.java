@@ -245,6 +245,30 @@ public class RowStats
 	}
 
 	/**
+	 * The chance a player has every one of these items after {@code scale} times the kills behind their expected
+	 * counts (1: by now; 0.5: at half your kill count). An item that is sure by now counts as had.
+	 */
+	public static double chanceAll(List<RowStats> items, double scale)
+	{
+		double all = 1;
+		for (RowStats r : items)
+		{
+			all *= r.getChanceAtLeastOne() >= 1 ? 1 : Poisson.chanceAtLeastOne(r.getUncappedExpected() * scale);
+		}
+		return all;
+	}
+
+	/**
+	 * The Green log's luck at finishing the log, from the chance to have all of it (see {@link #chanceAll}). Not done
+	 * yet: the middle of the players not done either, (1 - chance) / 2. Done: the middle of the players done by then,
+	 * 1 - chance / 2. So "not done" is never worse than on rate while most players aren't done either.
+	 */
+	public static double finishLuck(boolean done, double chance)
+	{
+		return done ? 1 - chance / 2 : (1 - chance) / 2;
+	}
+
+	/**
 	 * The average kills to have every one of these items (what TempleOSRS calls EKC): the area under
 	 * "not all of them yet", 1 - product of (1 - e^(-rate * kills)), summed in small steps. NaN when an
 	 * item has no rate, or there are none.

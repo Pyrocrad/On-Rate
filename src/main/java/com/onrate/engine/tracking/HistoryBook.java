@@ -255,6 +255,34 @@ final class HistoryBook
 	}
 
 	/**
+	 * The kill count of this item's first copy, when History has it (seen with the collection log's "new item", or
+	 * added by hand as the first one); -1 when it doesn't.
+	 */
+	int firstDropKc(String bossName, String itemName)
+	{
+		BossDefinition boss = catalog.byName(bossName);
+		BossProgress p = ctx.state().peek(bossName);
+		int first = -1;
+		if (boss == null || p == null)
+		{
+			return first;
+		}
+		for (KillEntry k : p.kills)
+		{
+			for (KillEntry.DropEntry d : k.getDrops())
+			{
+				DropDefinition drop = Statistics.rowOfSaved(boss, d.getName());
+				if (drop != null && drop.getName().equals(itemName) && d.isFirst() && k.getKc() > 0
+					&& (first < 0 || k.getKc() < first))
+				{
+					first = k.getKc();
+				}
+			}
+		}
+		return first;
+	}
+
+	/**
 	 * The drops of one item at one boss in History (seen or added by hand) whose wait is known
 	 * exactly, luckiest first, for the item's hover.
 	 */

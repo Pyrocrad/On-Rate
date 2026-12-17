@@ -445,6 +445,12 @@ public class Tracker
 		return historyBook.pastDropNotRankedReason(bossName, itemName, kc, partName);
 	}
 
+	/** The kill count of this item's first copy, when History has it; -1 when it doesn't. */
+	public synchronized int firstDropKc(String bossName, String itemName)
+	{
+		return historyBook.firstDropKc(bossName, itemName);
+	}
+
 	/**
 	 * The drops of one item at one boss in History (seen or added by hand) whose wait is known
 	 * exactly, luckiest first, for the item's hover.

@@ -59,4 +59,22 @@ public class ItemsCollectedTest
 		assertTrue(Double.isNaN(RowStats.killsForAll(Collections.emptyList())));
 		assertTrue(Double.isNaN(RowStats.killsForAll(Arrays.asList(item(0.01, 0, 0), item(0, 0, 0)))));
 	}
+
+	@Test
+	public void finishingTheLogIsJudgedLikeEkc()
+	{
+		// two items with ln 2 expected each: each is had by half of players, both by a quarter
+		double half = Math.log(2);
+		List<RowStats> two = Arrays.asList(item(0.001, half, 0), item(0.001, half, 1));
+		assertEquals(0.25, RowStats.chanceAll(two, 1), 1e-9);
+		// at half your kill count: 1 - 2^-0.5 each
+		double atHalf = 1 - Math.pow(2, -0.5);
+		assertEquals(atHalf * atHalf, RowStats.chanceAll(two, 0.5), 1e-9);
+		// not done while 3 in 4 aren't done either: the middle of them, a bit dry
+		assertEquals(0.375, RowStats.finishLuck(false, 0.25), 1e-9);
+		// done at a kill count where a quarter of players are done: quicker than 3 in 4, spooned
+		assertEquals(0.875, RowStats.finishLuck(true, 0.25), 1e-9);
+		// early in the log almost nobody is done, so not done is on rate
+		assertEquals(0.495, RowStats.finishLuck(false, 0.01), 1e-9);
+	}
 }

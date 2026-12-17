@@ -27,6 +27,7 @@ import java.awt.event.HierarchyEvent;
 import java.util.IdentityHashMap;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.LayoutManager;
 import java.time.Instant;
 import java.awt.event.KeyEvent;
 import com.onrate.engine.data.KillTimes;
@@ -189,14 +190,16 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/**
-	 * The Green log line under the tiles: how many different items you have, with the verdict on that against the
-	 * average player, and in its hover the kills the average player needs for all of them (boss pages only: on the
-	 * account a kill means something else at every boss, so {@code unit} is null there). With {@code forecast} a
-	 * click opens what's left under it. Not shown without tiles, nor with fewer than 3 items and no forecast.
+	 * The Green log line under the tiles: how many different items you have, with a verdict, a line under it and a
+	 * hover. On a boss page ({@code boss} set) the verdict is about finishing the log, as TempleOSRS's EKC: not done,
+	 * how many players at your {@code kc} would have it all; done, how quickly you finished (the kill of the last
+	 * first copy, from History). With 1 or 2 items left a Chasing card names each one. On the account ({@code boss}
+	 * null, {@code unit} null) it is about how many items you have against the average player. With {@code forecast}
+	 * a click opens what's left under it. Not shown without tiles, nor with fewer than 3 items and no forecast.
 	 *
 	 * @return whether the forecast is open and should be drawn under it
 	 */
-	private boolean showCollected(List<RowStats> items, String unit, String note, boolean forecast)
+	private boolean showCollected(List<RowStats> items, String unit, String note, boolean forecast, String boss, int kc)
 	{
 		collectedBox.removeAll();
 		collectedBox.setVisible(verdictTiles.isVisible() && !items.isEmpty() && (items.size() > 2 || forecast));
@@ -208,21 +211,143 @@ public class ExpectedDropsPanel extends PluginPanel
 		boolean done = d.getReceived() == items.size();
 		boolean click = forecast && !done;
 		double all = unit == null ? Double.NaN : RowStats.killsForAll(items);
-		String tip = new Tip("Green log")
-			.row("You have", d.getReceived() + " of " + items.size() + " items")
-			.row("Average player by now", formatExpected(d.getExpected()))
-			.row("Compared", capital(luckPercent(d.getShares(), d.getReceived())))
-			.line(capital(sharesLine(d.getShares(), d.getReceived())), Theme.TEXT_MUTED)
-			.row("Whole log, on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
-			.note("How many of the items here you have at least one of; extra copies don't count. The average player "
-				+ "is worked out from the drop rates and your kill count" + (unit == null ? "s." : ". Whole log: the "
-				+ unit + " the average player needs for all " + items.size() + ", from the first one."))
+		String ekc = Double.isNaN(all) ? "" : fmt(" \u00b7 EKC %,.0f", all);
+		String one = boss == null ? "kill" : unitOneOf(boss);
+		double luck = d.getLuck();
+		String under = null;
+		List<RowStats> missing = new ArrayList<>();
+		Tip tip = new Tip("Green log").row("You have", d.getReceived() + " of " + items.size() + " items");
+		if (boss == null)
+		{
+			tip.row("Average player by now", formatExpected(d.getExpected()))
+				.row("Compared", capital(luckPercent(d.getShares(), d.getReceived())))
+				.line(capital(sharesLine(d.getShares(), d.getReceived())), Theme.TEXT_MUTED);
+		}
+		else if (!done)
+		{
+			double now = RowStats.chanceAll(items, 1);
+			luck = RowStats.finishLuck(false, now);
+			under = capital(shareOf(now)) + " of players would have it all by now" + ekc;
+			List<String> names = new ArrayList<>();
+			for (RowStats r : items)
+			{
+				if (r.getReceived() == 0)
+				{
+					missing.add(r);
+					names.add(r.getLabel());
+				}
+			}
+			tip.row("Whole log by now", shareOf(now) + " of players")
+				.row("Still missing", names.size() <= 3 ? String.join(", ", names) : names.size() + " items");
+		}
+		else
+		{
+			// done: judged on when you finished, or plain "Done" when that isn't known
+			luck = Double.NaN;
+			int at = countsInKills(unit) && kc > 0 ? finishedAt(boss, items) : -1;
+			if (at > 0)
+			{
+				double then = RowStats.chanceAll(items, Math.min(1, (double) at / kc));
+				luck = RowStats.finishLuck(true, then);
+				under = fmt("Done at %s %,d \u00b7 quicker than %s", one, at, shareOf(1 - then)) + ekc;
+				tip.row("Done at", fmt("%s %,d", one, at)).row("Players done by then", shareOf(then));
+			}
+			else if (countsInKills(unit))
+			{
+				under = "Done \u00b7 at which " + one + "? Right-click the last item you got: I got this at " + one + "...";
+			}
+		}
+		boolean judged = !Double.isNaN(luck) && !(done && boss == null);
+		String hover = tip.row("Whole log, on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
+			.note(boss == null ? "How many of the items here you have at least one of; extra copies don't count. The average "
+				+ "player is worked out from the drop rates and your kill counts."
+				: "Judged on having the whole log, as TempleOSRS's EKC: " + (done ? "how many players would have finished by "
+				+ "the " + one + " you did." : "how many players at your " + one + " count would have finished by now.")
+				+ " Whole log, on average: the " + unit + " the average player needs for all " + items.size()
+				+ ", from the first one. Extra copies don't count.")
 			.note(note)
-			.note(click ? "Click for what's left: how many more " + unit + " until 50% and 90% of players would have "
-				+ "it all. Each one is a fresh roll." : null)
+			.note(click ? "Click for what's left: the EKC, and how many more " + unit + " it takes on average." : null)
 			.wide();
-		// drawn like the verdict tiles above it: their card, grey key, small numbers and luck pill
-		JPanel row = new JPanel(new BorderLayout(Theme.S, 0))
+		JPanel row = tileCard(new BorderLayout(Theme.S, 0));
+		JPanel what = bar(Theme.S);
+		what.add(smallLabel("GREEN LOG", Theme.TEXT_MUTED), BorderLayout.WEST);
+		what.add(smallLabel(d.getReceived() + " / " + items.size() + (click ? logOpen ? " \u25be" : " \u25b8" : ""), Theme.TEXT),
+			BorderLayout.CENTER);
+		row.add(what, BorderLayout.CENTER);
+		row.add(judged ? new LuckPill(Verdict.labelOf(luck), Palette.verdict(luck), 0) : new LuckPill("Done", Palette.good(), 0),
+			BorderLayout.EAST);
+		fullWidth(row);
+		setTip(row, hover, click ? () ->
+		{
+			logOpen = !logOpen;
+			refresh();
+		} : null);
+		collectedBox.add(row);
+		if (under != null)
+		{
+			JLabel line = smallLabel(Theme.wrap(under, Theme.TEXT_WIDTH), Theme.TEXT_MUTED);
+			line.setBorder(new EmptyBorder(Theme.HAIR, 0, 0, 0));
+			line.setToolTipText(hover);
+			left(line);
+			collectedBox.add(line);
+		}
+		if (!missing.isEmpty() && missing.size() <= 2)
+		{
+			for (RowStats r : missing)
+			{
+				collectedBox.add(Box.createVerticalStrut(Theme.S));
+				collectedBox.add(chasingCard(r, unit, kc));
+			}
+		}
+		logBox.setVisible(click && logOpen);
+		return logBox.isVisible();
+	}
+
+	/** "Under 1%", "32%", "over 99%": a share of players. */
+	private static String shareOf(double chance)
+	{
+		return chance < 0.01 ? "under 1%" : chance > 0.99 ? "over 99%" : Math.round(chance * 100) + "%";
+	}
+
+	/**
+	 * The kill count you finished this log at: the latest first copy among the items, from History. -1 when one of
+	 * them has no first copy there (it came before On Rate and wasn't added with "I got this at kill...").
+	 */
+	private int finishedAt(String boss, List<RowStats> items)
+	{
+		int at = -1;
+		for (RowStats r : items)
+		{
+			int first = tracker.firstDropKc(boss, r.getIconItem());
+			if (first < 0)
+			{
+				return -1;
+			}
+			at = Math.max(at, first);
+		}
+		return at;
+	}
+
+	/** One item you're still missing, under the Green log line: its own verdict and how many players have one by now. */
+	private JPanel chasingCard(RowStats r, String unit, int kc)
+	{
+		JPanel card = tileCard(new BorderLayout(Theme.S, 2));
+		JPanel top = bar(Theme.S);
+		top.add(smallLabel("CHASING", Theme.TEXT_MUTED), BorderLayout.WEST);
+		top.add(smallLabel(r.getShownLabel(), Theme.TEXT), BorderLayout.CENTER);
+		card.add(top, BorderLayout.CENTER);
+		card.add(new LuckPill(Verdict.labelOf(r.getLuck()), Palette.verdict(r.getLuck()), 0), BorderLayout.EAST);
+		String have = shareOf(r.getChanceAtLeastOne()) + " have one by now";
+		card.add(smallLabel(Theme.wrap(countsInKills(unit) && kc > 0 ? fmt("%,d %s without one \u00b7 %s", kc, unit, have)
+			: capital(have), Theme.CARD_TEXT_WIDTH), Theme.TEXT_MUTED), BorderLayout.SOUTH);
+		fullWidth(card);
+		return card;
+	}
+
+	/** A panel drawn as the verdict tiles' card (no coloured edge; fullWidth it once filled), for the Green log line and Chasing. */
+	private static JPanel tileCard(LayoutManager layout)
+	{
+		JPanel card = new JPanel(layout)
 		{
 			@Override
 			protected void paintComponent(Graphics g)
@@ -230,27 +355,10 @@ public class ExpectedDropsPanel extends PluginPanel
 				VerdictTile.paintCard(g, getWidth(), getHeight(), null);
 			}
 		};
-		row.setOpaque(false);
-		row.setBorder(new EmptyBorder(Theme.S, Theme.M, Theme.S, Theme.S));
-		left(row);
-		JPanel what = bar(Theme.S);
-		what.setOpaque(false);
-		JLabel key = smallLabel("GREEN LOG", Theme.TEXT_MUTED);
-		what.add(key, BorderLayout.WEST);
-		what.add(smallLabel(d.getReceived() + " / " + items.size() + (click ? logOpen ? " \u25be" : " \u25b8" : ""), Theme.TEXT),
-			BorderLayout.CENTER);
-		row.add(what, BorderLayout.CENTER);
-		row.add(new LuckPill(done ? "Done" : Verdict.labelOf(d.getLuck()), done ? Palette.good() : Palette.verdict(d.getLuck()), 0),
-			BorderLayout.EAST);
-		fullWidth(row);
-		setTip(row, tip, click ? () ->
-		{
-			logOpen = !logOpen;
-			refresh();
-		} : null);
-		collectedBox.add(row);
-		logBox.setVisible(click && logOpen);
-		return logBox.isVisible();
+		card.setOpaque(false);
+		card.setBorder(new EmptyBorder(Theme.S, Theme.M, Theme.S, Theme.S));
+		left(card);
+		return card;
 	}
 
 	private static JPanel darkRow(int gap)
@@ -501,7 +609,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** Boss pages: GE value received vs expected, weighed by price (the verdict only counts). */
 	private final JLabel valueLabel = new JLabel();
 	/** The Green log line under the tiles (see {@link #showCollected}). */
-	private final JPanel collectedBox = new JPanel(new GridLayout(1, 1));
+	private final JPanel collectedBox = stack();
 	/** The forecast under the Green log line, open after a click on it. */
 	private final JPanel logBox = new JPanel();
 	/** Two answers side by side: how many uniques, and what they're worth. */
@@ -1716,7 +1824,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			!unsynced && !sharedOnly ? bossFacts(stats, counted, raid, delve) : Collections.emptyList(), true);
 		if (!unsynced && !noTeams && showCollected(counted, Tracker.unit(stats.getBoss()),
 			tracker.getCatalog().poolsOf(stats.getBoss()).isEmpty() ? null : "Not counted: items other bosses drop too.",
-			raid || logTableAllowed(stats.getBoss()) && !sharedOnly))
+			raid || logTableAllowed(stats.getBoss()) && !sharedOnly, stats.getBoss().getName(), stats.getKillCount()))
 		{
 			// the forecast draws into the box under the line instead of the page's rows
 			JPanel rows = rowsPanel;
@@ -2230,7 +2338,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				collected.add(pool.toRow());
 			}
 		}
-		showCollected(collected, null, "Items several bosses drop count once, when On Rate knows every kill count.", false);
+		showCollected(collected, null, "Items several bosses drop count once, when On Rate knows every kill count.", false, null, -1);
 
 		showLastUnique();
 
