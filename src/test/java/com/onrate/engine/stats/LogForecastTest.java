@@ -92,4 +92,20 @@ public class LogForecastTest
 		assertEquals(2133, LogForecast.raidsFor(withPet, 0.5));
 		assertEquals(6907, LogForecast.raidsFor(withPet, 0.9));
 	}
+
+	@Test
+	public void theAverageLeftMatchesTheExactSums()
+	{
+		// one item: on average 1 / chance more raids
+		assertEquals(100, LogForecast.average(new double[]{0.01}, null), 0.01);
+		// two items: 1/p + 1/q - 1/(chance of either a raid), the average wait for the second of two
+		double p = 1 / 3000.0;
+		double q = 1 / 5000.0;
+		double both = 1 / p + 1 / q - 1 / (1 - (1 - p) * (1 - q));
+		assertEquals(both, LogForecast.average(new double[]{p, q}, null), both * 0.001);
+		// three copies of one item: 3 / chance
+		assertEquals(300, LogForecast.average(new double[]{0.01}, new int[]{3}), 0.5);
+		assertEquals(0, LogForecast.average(new double[0], null), 0);
+		assertTrue(Double.isNaN(LogForecast.average(new double[]{0.01, 0}, null)));
+	}
 }

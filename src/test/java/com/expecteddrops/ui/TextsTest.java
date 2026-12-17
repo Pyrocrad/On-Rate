@@ -365,8 +365,5 @@ public class TextsTest
 		assertEquals("~561 h", Texts.hoursText(1020, 33 * 60_000));
 		assertEquals("—", Texts.hoursText(1020, -1));
 		assertEquals("1 in 805", Texts.oneIn(1 / 805.0));
-		assertEquals("4 uniques + pet", Texts.missingText(4, true));
-		assertEquals("1 unique", Texts.missingText(1, false));
-		assertEquals("Pet only", Texts.missingText(0, true));
 	}
 }

@@ -204,11 +204,11 @@ public class RaidSectionsTest
 		List<String> labels = labels(panel);
 		// the forecast opens under the Green log line
 		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
-		assertTrue(labels.contains("Missing") && labels.contains("12 uniques + pet"));
+		assertTrue(labels.contains("WHAT'S LEFT \u00b7 13 MISSING") && labels.contains("EKC \u00b7 WHOLE LOG"));
 		// the table: 50% and 90% columns, raids then hours
-		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
-		assertTrue(labels.contains("All uniques") && labels.contains("With the pet"));
-		assertTrue(labels.contains("  in hours"));
+		assertTrue(labels.contains("On average") && labels.contains("With the pet"));
+		// the hours and the raid you'd be at, under each average
+		assertTrue(any(labels, " h \u00b7 ~raid "));
 	}
 
 	@Test
@@ -226,7 +226,7 @@ public class RaidSectionsTest
 		// not synced: no verdict, so no Green log line and no forecast
 		List<String> labels = labels(panel);
 		assertFalse(any(labels, "GREEN LOG"));
-		assertFalse(labels.contains("50% chance"));
+		assertFalse(any(labels, "WHAT'S LEFT"));
 	}
 
 	private Tracker mole(boolean synced) throws Exception
@@ -251,9 +251,8 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
-		assertTrue(labels.contains("Missing") && labels.contains("1 unique + pet"));
-		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
-		assertTrue(labels.contains("Immaculate mole skin") && labels.contains("With the pet"));
+		assertTrue(labels.contains("WHAT'S LEFT \u00b7 2 MISSING") && labels.contains("EKC \u00b7 WHOLE LOG"));
+		assertTrue(labels.contains("On average") && labels.contains("With the pet") && labels.contains("You're at"));
 	}
 
 	@Test
@@ -265,7 +264,7 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertFalse(any(labels, "GREEN LOG"));
-		assertFalse(labels.contains("50% chance"));
+		assertFalse(any(labels, "WHAT'S LEFT"));
 	}
 
 
@@ -291,7 +290,7 @@ public class RaidSectionsTest
 	{
 		// no delves yet: no verdict, so no forecast
 		List<String> none = open(synced("Doom of Mokhaiotl", "Doom of Mokhaiotl kills: 0"), "Doom of Mokhaiotl");
-		assertFalse(none.contains("50% chance"));
+		assertFalse(any(none, "WHAT'S LEFT"));
 		// deeper delves: a higher chance a delve, so fewer delves to the same odds
 		Tracker shallow = synced("Doom of Mokhaiotl", "Doom of Mokhaiotl kills: 40");
 		shallow.onDelveScoreboard(java.util.Collections.singletonMap(3, 40));
@@ -299,7 +298,7 @@ public class RaidSectionsTest
 		deep.onDelveScoreboard(java.util.Collections.singletonMap(8, 40));
 		List<String> a = open(shallow, "Doom of Mokhaiotl");
 		List<String> b = open(deep, "Doom of Mokhaiotl");
-		assertTrue(any(a, "50% chance") && any(b, "50% chance"));
+		assertTrue(any(a, "WHAT'S LEFT") && any(b, "WHAT'S LEFT"));
 		assertTrue(any(a, "delve levels you have done so far"));
 		assertFalse(a.equals(b));
 	}
@@ -320,7 +319,7 @@ public class RaidSectionsTest
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "HISTORY"));
 		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
-		assertTrue(labels.contains("50% chance"));
+		assertTrue(any(labels, "WHAT'S LEFT"));
 	}
 
 	@Test
@@ -347,7 +346,7 @@ public class RaidSectionsTest
 	{
 		List<String> labels = open(synced("Zulrah", "Zulrah kills: 300"), "Zulrah");
 		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
-		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
+		assertTrue(any(labels, "WHAT'S LEFT") && labels.contains("On average"));
 		assertFalse(any(labels, "average share or estimate"));
 	}
 
@@ -373,7 +372,7 @@ public class RaidSectionsTest
 		List<String> labels = open(synced("Vorkath", "Vorkath kills: 120"), "Vorkath");
 		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(any(labels, "Vorkath's head is guaranteed at kill 50 and is not part of this table"));
-		assertTrue(labels.contains("50% chance"));
+		assertTrue(any(labels, "WHAT'S LEFT"));
 	}
 
 	@Test
@@ -395,7 +394,7 @@ public class RaidSectionsTest
 		int tables = 0;
 		for (String l : labels)
 		{
-			tables += l.equals("50% chance") ? 1 : 0;
+			tables += l.startsWith("WHAT'S LEFT") ? 1 : 0;
 		}
 		assertEquals(2, tables);
 		// all three kings with kills: three tables, each ending in "With the pet", and all three pets in the hovers
@@ -438,7 +437,7 @@ public class RaidSectionsTest
 		for (String name : new String[]{"Zulrah", "Dagannoth Kings", "Vorkath"})
 		{
 			List<String> labels = open(tracker(), name);
-			assertFalse(name, labels.contains("50% chance"));
+			assertFalse(name, any(labels, "WHAT'S LEFT"));
 		}
 	}
 
@@ -446,8 +445,8 @@ public class RaidSectionsTest
 	@Test
 	public void shareAndEstimateBossesGetTheTable() throws Exception
 	{
-		assertTrue(open(synced("Tempoross", "Tempoross kills: 50"), "Tempoross").contains("50% chance"));
-		assertTrue(open(synced("Barrows Chests", "Barrows Chests: 50"), "Barrows").contains("50% chance"));
+		assertTrue(any(open(synced("Tempoross", "Tempoross kills: 50"), "Tempoross"), "WHAT'S LEFT"));
+		assertTrue(any(open(synced("Barrows Chests", "Barrows Chests: 50"), "Barrows"), "WHAT'S LEFT"));
 	}
 
 	@Test
@@ -460,7 +459,7 @@ public class RaidSectionsTest
 			panel.showBoss(name);
 			panel.refresh();
 			List<String> labels = labels(panel);
-			assertFalse(name, labels.contains("50% chance"));
+			assertFalse(name, any(labels, "WHAT'S LEFT"));
 		}
 	}
 
@@ -663,5 +662,14 @@ public class RaidSectionsTest
 			}
 		}
 		return n;
+	}
+
+	@Test
+	public void averagesAreRoundedToTwoFigures()
+	{
+		assertEquals(6100, ExpectedDropsPanel.roughly(6125));
+		assertEquals(12000, ExpectedDropsPanel.roughly(12328));
+		assertEquals(190, ExpectedDropsPanel.roughly(187));
+		assertEquals(42, ExpectedDropsPanel.roughly(42));
 	}
 }

@@ -3722,13 +3722,76 @@ public class ExpectedDropsPanel extends PluginPanel
 			addHistoryNote(unsyncedNote);
 			return;
 		}
+		if (!m.names.isEmpty() || !Double.isNaN(m.pet))
+		{
+			renderEkc(stats, unit);
+		}
 		if (renderLogBody(stats, m, avg, basis, unit, doneNote) && footnote != null)
 		{
 			addHistoryNote(footnote);
 		}
 	}
 
-	/** The missing line and the 50% / 90% rows for one forecast. Returns false when nothing is missing. */
+	/**
+	 * The whole log's EKC on a boss or raid page, as in the Green log hover: the {@code unit}s the average player needs
+	 * for every counted item from the first one, without and with the pet, and where you are.
+	 */
+	private void renderEkc(BossStats stats, String unit)
+	{
+		List<RowStats> all = new ArrayList<>();
+		List<RowStats> noPet = new ArrayList<>();
+		for (int i = 0; i < stats.getDrops().size(); i++)
+		{
+			RowStats r = stats.getRows().get(i);
+			if (tracker.counts(stats.getBoss(), stats.getDrops().get(i)) && !r.waiting())
+			{
+				all.add(r);
+				if (!stats.getDrops().get(i).isPet())
+				{
+					noPet.add(r);
+				}
+			}
+		}
+		double ekc = RowStats.killsForAll(noPet);
+		double withPet = RowStats.killsForAll(all);
+		if (Double.isNaN(ekc) && Double.isNaN(withPet))
+		{
+			return;
+		}
+		String tip = new Tip("EKC")
+			.line("The " + unit + " the average player needs for every item counted here, from the first one: what "
+				+ "TempleOSRS calls EKC. It can differ from theirs: left-out and shared items aren't in it.")
+			.wide();
+		addSection("EKC \u00b7 WHOLE LOG");
+		boolean pet = all.size() > noPet.size() && !Double.isNaN(withPet);
+		rowsPanel.add(forecastRow("Average player", fmt("%,.0f %s", Double.isNaN(ekc) ? withPet : ekc, unit), tip));
+		if (pet && !Double.isNaN(ekc))
+		{
+			rowsPanel.add(forecastRow("  with the pet", fmt("%,.0f %s", withPet, unit), tip));
+		}
+		if (countsInKills(unit) && stats.getKillCount() > 0)
+		{
+			rowsPanel.add(forecastRow("You're at", fmt("%,d %s", stats.getKillCount(), unit), tip));
+		}
+	}
+
+	/** True when the page's kill count is in this unit, so "you're at" and "around kill N" can use it. */
+	private static boolean countsInKills(String unit)
+	{
+		return "kills".equals(unit) || "raids".equals(unit);
+	}
+
+	/** A small grey heading in the forecast ("WHAT'S LEFT"). */
+	private void addSection(String text)
+	{
+		addNote(text, Theme.TEXT_MUTED, new EmptyBorder(Theme.S, 0, Theme.HAIR, 0));
+	}
+
+	/**
+	 * What's left for one forecast: the average {@code unit}s until you have every missing item (with the pet on its own
+	 * line), the hours and where you'd be; the 50% / 90% split and each item's chance in the hover. Returns false when
+	 * nothing is missing.
+	 */
 	private boolean renderLogBody(BossStats stats, RaidMissing m, long avg, String basis, String unit, String doneNote)
 	{
 		List<String> missing = m.names;
@@ -3740,30 +3803,33 @@ public class ExpectedDropsPanel extends PluginPanel
 			return false;
 		}
 		double[] p = chances.stream().mapToDouble(Double::doubleValue).toArray();
-		// what's missing, one per line in the hover, each with its chance a raid
-		Tip missingTip = new Tip("Missing").line("Chance a " + (unit.equals("raids") ? "raid" : "kill") + ", from " + basis,
-			Theme.TEXT_MUTED);
-		for (int i = 0; i < missing.size(); i++)
+		String one = unit.substring(0, unit.length() - 1);
+		// what's missing, one per line in each row's hover, each with its chance
+		Consumer<Tip> missingTip = tip ->
 		{
-			missingTip.row(missing.get(i), Texts.oneIn(chances.get(i)));
-		}
-		if (!Double.isNaN(pet))
-		{
-			missingTip.row(m.petLabel != null ? m.petLabel : petName(stats), Texts.oneIn(pet));
-		}
-		rowsPanel.add(cardRow("Missing", Texts.missingText(missing.size(), !Double.isNaN(pet)), Color.WHITE, missingTip.wide()));
-		// a small table: raids until 50% and 90% of players at your chances would be done
-		rowsPanel.add(forecastRow("", "50% chance", "90% chance", Theme.TEXT_MUTED, null));
+			tip.line("Chance a " + one + ", from " + basis, Theme.TEXT_MUTED);
+			for (int i = 0; i < missing.size(); i++)
+			{
+				tip.row(missing.get(i), Texts.oneIn(chances.get(i)));
+			}
+			if (!Double.isNaN(pet))
+			{
+				tip.row(m.petLabel != null ? m.petLabel : petName(stats), Texts.oneIn(pet));
+			}
+		};
+		addSection(fmt("WHAT'S LEFT \u00b7 %d MISSING", missing.size() + (Double.isNaN(pet) ? 0 : 1)));
+		long kc = countsInKills(unit) ? stats.getKillCount() : -1;
 		if (!missing.isEmpty())
 		{
-			addForecast(missing.size() == 1 ? missing.get(0) : "All uniques", p, copiesOf(m, false), avg, unit);
+			addLeft("On average", p, copiesOf(m, false), avg, unit, kc, missingTip);
 		}
 		if (!Double.isNaN(pet))
 		{
 			double[] withPet = Arrays.copyOf(p, p.length + 1);
 			withPet[p.length] = pet;
-			addForecast(missing.isEmpty() ? "The pet" : "With the pet", withPet, copiesOf(m, true), avg, unit);
+			addLeft(missing.isEmpty() ? "The pet" : "With the pet", withPet, copiesOf(m, true), avg, unit, kc, missingTip);
 		}
+		addHistoryNote("Counted from now: each " + one + " is a fresh roll, so the " + unit + " you already did don't shorten it.");
 		return true;
 	}
 
@@ -3911,43 +3977,57 @@ public class ExpectedDropsPanel extends PluginPanel
 		return facts;
 	}
 
-	/** One forecast: its raids, and under it the hours at your average raid time when known. */
-	private void addForecast(String label, double[] perRaid, int[] copies, long avgMillis, String unit)
+	/**
+	 * One "what's left" row: the average more {@code unit}s, and under it the hours and the {@code unit} you'd be at
+	 * (when known). Its hover has the average, the 50% / 90% split and what's missing.
+	 */
+	private void addLeft(String label, double[] chances, int[] copies, long avgMillis, String unit, long kc, Consumer<Tip> missing)
 	{
-		long half = LogForecast.raidsFor(perRaid, copies, 0.5);
-		long most = LogForecast.raidsFor(perRaid, copies, 0.9);
-		String tip = new Tip(label).row("50% chance to be done by", Texts.raidsText(half) + " " + unit)
-			.row("90% chance to be done by", Texts.raidsText(most) + " " + unit).wide();
-		rowsPanel.add(forecastRow(label, Texts.raidsText(half), Texts.raidsText(most), Color.WHITE, tip));
-		if (avgMillis > 0 && half >= 0 && most >= 0)
+		double left = LogForecast.average(chances, copies);
+		long half = LogForecast.raidsFor(chances, copies, 0.5);
+		long most = LogForecast.raidsFor(chances, copies, 0.9);
+		long mean = Double.isNaN(left) ? -1 : Math.round(left);
+		Tip tip = new Tip("On average".equals(label) ? "What's left" : "What's left, " + label.toLowerCase(Locale.ROOT))
+			.row("On average", Texts.raidsText(mean) + " more " + unit)
+			.row("Half of players done by", Texts.raidsText(half) + " more")
+			.row("1 in 10 still need more than", Texts.raidsText(most) + " more");
+		missing.accept(tip);
+		String hover = tip.note("Each " + unit.substring(0, unit.length() - 1) + " is a fresh roll.").wide();
+		rowsPanel.add(forecastRow(label, mean < 0 ? "\u2014" : "~" + Texts.raidsText(roughly(mean)) + " more", hover));
+		List<String> under = new ArrayList<>();
+		if (avgMillis > 0 && mean >= 0)
 		{
-			rowsPanel.add(forecastRow("  in hours", Texts.hoursText(half, avgMillis), Texts.hoursText(most, avgMillis),
-				ColorScheme.LIGHT_GRAY_COLOR, tip));
+			under.add(Texts.hoursText(mean, avgMillis));
+		}
+		if (kc > 0 && mean >= 0)
+		{
+			under.add(fmt("~%s %,d", unit.substring(0, unit.length() - 1), roughly(kc + mean)));
+		}
+		if (!under.isEmpty())
+		{
+			rowsPanel.add(forecastRow("", String.join(" \u00b7 ", under), hover));
 		}
 	}
 
-	/** Width of each number column of the forecast table. */
-	private static final int FORECAST_COLUMN = 64;
+	/** A forecast number to two figures past 1,000 (6,125 -> 6,100), to tens past 100: an average, not a count. */
+	static long roughly(long n)
+	{
+		long to = n >= 1000 ? (long) Math.pow(10, (long) Math.log10(n) - 1) : n >= 100 ? 10 : 1;
+		return Math.round((double) n / to) * to;
+	}
 
-	/** A forecast table row: a label, then two right-aligned columns (50% and 90%). */
-	private static JPanel forecastRow(String label, String half, String most, Color color, String tip)
+	/** A forecast row: a label (grey when it starts with a space or is empty), and its value on the right. */
+	private static JPanel forecastRow(String label, String value, String tip)
 	{
 		JPanel row = bar(Theme.S);
 		row.setBorder(new EmptyBorder(Theme.HAIR, 0, Theme.HAIR, 0));
-		JLabel name = smallLabel(label, label.startsWith(" ") ? Theme.TEXT_MUTED : Color.WHITE);
+		boolean sub = label.isEmpty() || label.startsWith(" ");
+		JLabel name = smallLabel(label, sub ? Theme.TEXT_MUTED : Color.WHITE);
+		JLabel number = smallLabel(value, sub ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
+		right(number);
 		row.add(name, BorderLayout.CENTER);
-		JPanel numbers = new JPanel(new GridLayout(1, 2, Theme.S, 0));
-		clear(numbers);
-		JLabel a = smallLabel(half, color);
-		JLabel b = smallLabel(most, color);
-		for (JLabel l : new JLabel[]{a, b})
-		{
-			right(l);
-			l.setPreferredSize(new Dimension(FORECAST_COLUMN, l.getPreferredSize().height));
-			numbers.add(l);
-		}
-		row.add(numbers, BorderLayout.EAST);
-		for (JComponent c : new JComponent[]{row, name, a, b})
+		row.add(number, BorderLayout.EAST);
+		for (JComponent c : new JComponent[]{row, name, number})
 		{
 			c.setToolTipText(tip);
 		}

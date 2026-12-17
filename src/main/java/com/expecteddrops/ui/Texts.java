@@ -173,16 +173,6 @@ final class Texts
 		return !(chance > 0) ? "—" : fmt("1 in %,d", Math.round(1 / chance));
 	}
 
-	/** What's missing from a raid's log page: "4 uniques + pet", "1 unique", "Pet only". */
-	static String missingText(int uniques, boolean pet)
-	{
-		if (uniques == 0)
-		{
-			return pet ? "Pet only" : "Nothing";
-		}
-		return uniques + (uniques == 1 ? " unique" : " uniques") + (pet ? " + pet" : "");
-	}
-
 	/**
 	 * A Time page row's "where the time comes from" line, as the engine words it, with "wiki rate" said
 	 * as the wiki's kill speed: next to drop chances, "rate" reads as the drop rate. The engine's own

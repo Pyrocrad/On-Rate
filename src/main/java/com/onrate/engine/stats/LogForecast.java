@@ -73,6 +73,39 @@ public final class LogForecast
 	}
 
 	/**
+	 * The average number of more raids until you have every item (the EKC of what's left): the sum over every
+	 * raid count of the chance not to be done yet. 0 when nothing is missing, NaN when an item can't drop.
+	 */
+	public static double average(double[] perRaid, int[] copies)
+	{
+		double low = 1;
+		double high = 0;
+		int most = 1;
+		for (int i = 0; i < perRaid.length; i++)
+		{
+			if (!(perRaid[i] > 0))
+			{
+				return Double.NaN;
+			}
+			low = Math.min(low, perRaid[i]);
+			high = Math.max(high, perRaid[i]);
+			most = Math.max(most, copies == null ? 1 : copies[i]);
+		}
+		if (perRaid.length == 0)
+		{
+			return 0;
+		}
+		// steps of at most 1% of the commonest item's wait (exact at 1); past 40 times the slowest wait nothing is left
+		long step = Math.max(1, (long) (0.01 / high));
+		double sum = 0;
+		for (long n = 0; n < 40.0 * most / low; n += step)
+		{
+			sum += (1 - chanceDone(perRaid, copies, n + step / 2)) * step;
+		}
+		return sum;
+	}
+
+	/**
 	 * The fewest raids after which you'd have every item with this chance (0.5: half of players with
 	 * these chances would be done by then). 0 when nothing is missing, {@link #NEVER} when it can't.
 	 */
