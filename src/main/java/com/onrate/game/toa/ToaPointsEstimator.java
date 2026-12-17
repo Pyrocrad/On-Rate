@@ -56,7 +56,6 @@ import net.runelite.api.gameval.NpcID;
  */
 public class ToaPointsEstimator
 {
-
 	/*
 	 * I have some insider knowledge here that the blog was describing points earning slightly wrong wrt deaths.
 	 * Points are earned to both total and room points at the same time,
@@ -289,16 +288,6 @@ public class ToaPointsEstimator
 	public int getNonPartyPoints()
 	{
 		return nonPartyPoints;
-	}
-
-	public double getPersonalPercent()
-	{
-		if (teamSize <= 1)
-		{
-			return 1.0;
-		}
-
-		return (double) getPersonalTotalPoints() / getTotalPoints();
 	}
 
 	public int getTotalPoints()

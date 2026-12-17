@@ -23,6 +23,12 @@ import java.util.List;
  */
 final class Texts
 {
+	/** "s" unless n is 1. */
+	static String plural(long n)
+	{
+		return n == 1 ? "" : "s";
+	}
+
 	/** {@code String.format} with a point for decimals and a comma for thousands, whatever the computer's language. */
 	static String fmt(String format, Object... args)
 	{
@@ -73,9 +79,9 @@ final class Texts
 		}
 		if (done <= 0)
 		{
-			return fmt("Collection log: 0 of %,d page%s opened", total, total == 1 ? "" : "s");
+			return fmt("Collection log: 0 of %,d page%s opened", total, plural(total));
 		}
-		return fmt("Collection log: %,d page%s not opened yet", left, left == 1 ? "" : "s");
+		return fmt("Collection log: %,d page%s not opened yet", left, plural(left));
 	}
 
 	/** Boss page: a log page of this boss was opened but could not be read. */
@@ -95,7 +101,7 @@ final class Texts
 	 */
 	static String raidPointsLine(String family, String part, int measured, int estimated)
 	{
-		String raids = fmt("%,d %s raid%s", measured, part, measured == 1 ? "" : "s");
+		String raids = fmt("%,d %s raid%s", measured, part, plural(measured));
 		if ("fractured".equals(family))
 		{
 			return raids + " used your share of the damage (On Rate's estimate) instead of the setting.";
@@ -384,7 +390,7 @@ final class Texts
 		{
 			return fmt("after %,d+ %ss", d.getSince(), unit);
 		}
-		return fmt("after %,d %s%s", d.getSince(), unit, d.getSince() == 1 ? "" : "s")
+		return fmt("after %,d %s%s", d.getSince(), unit, plural(d.getSince()))
 			+ (d.getMultiple() == null ? "" : " (" + formatMultiple(d.getMultiple()) + ")");
 	}
 
@@ -568,7 +574,7 @@ final class Texts
 		{
 			return "Dry streak: your last one came before On Rate, so it counts from your next " + unit + ".";
 		}
-		String kills = fmt("%,d %s%s", row.getStreak(), unit, row.getStreak() == 1 ? "" : "s");
+		String kills = fmt("%,d %s%s", row.getStreak(), unit, plural(row.getStreak()));
 		double m = row.getStreakMultiple();
 		boolean multiple = !Double.isNaN(m) && row.getRate() > 0;
 		if (!row.isStreakExact())

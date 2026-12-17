@@ -157,6 +157,111 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		c.setHorizontalAlignment(SwingConstants.RIGHT);
 	}
+
+	private static Border rowBorder()
+	{
+		return BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR),
+			new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S));
+	}
+
+	private void changed()
+	{
+		save.run();
+		dropPendingNumbers();
+		refresh();
+	}
+
+	private static JPanel bar(int gap)
+	{
+		JPanel p = new JPanel(new BorderLayout(gap, 0));
+		clear(p);
+		left(p);
+		return p;
+	}
+
+	private static JPanel stack()
+	{
+		JPanel p = new JPanel();
+		p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+		clear(p);
+		left(p);
+		return p;
+	}
+
+	/**
+	 * The Items collected line under the tiles: how many different items you have against the average player,
+	 * with the kills the average player needs for all of them in its hover (boss pages only: on the account
+	 * a kill means something else at every boss, so {@code unit} is null there). Not shown without tiles or
+	 * with fewer than 3 items.
+	 */
+	private void showCollected(List<RowStats> items, String unit, String note)
+	{
+		collectedBox.removeAll();
+		collectedBox.setVisible(verdictTiles.isVisible() && items.size() > 2);
+		if (!collectedBox.isVisible())
+		{
+			return;
+		}
+		RowStats d = RowStats.collected(items);
+		double all = unit == null ? Double.NaN : RowStats.killsForAll(items);
+		String tip = new Tip("Items collected")
+			.row("You have", d.getReceived() + " of " + items.size())
+			.row("Average player by now", formatExpected(d.getExpected()))
+			.row("Compared", capital(luckPercent(d.getShares(), d.getReceived())))
+			.line(capital(sharesLine(d.getShares(), d.getReceived())), Theme.TEXT_MUTED)
+			.row("All " + items.size() + ", on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
+			.note("How many of the items here you have at least one of. Extra copies don't count. The average player "
+				+ "is worked out from the drop rates and your kill count" + (unit == null ? "s." : "."))
+			.note(note)
+			.wide();
+		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
+		row.setBackground(Theme.SURFACE);
+		row.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
+		left(row);
+		row.add(rowLabel("Items collected", Theme.TEXT), BorderLayout.CENTER);
+		row.add(rowLabel(fmt("%d of %d, avg %s", d.getReceived(), items.size(), formatExpected(d.getExpected())),
+			Palette.onRow(Palette.verdict(d.getLuck()).brighter())), BorderLayout.EAST);
+		fullWidth(row);
+		setTip(row, tip, null);
+		collectedBox.add(row);
+	}
+
+	private static JPanel darkRow(int gap)
+	{
+		JPanel p = new JPanel(new BorderLayout(gap, 0));
+		darker(p);
+		p.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
+		left(p);
+		return p;
+	}
+
+	private JLabel addNote(String text, Color color, Border border)
+	{
+		JLabel l = smallLabel(text, color);
+		left(l);
+		l.setBorder(border);
+		rowsPanel.add(l);
+		return l;
+	}
+
+	private static void link(Component c, Runnable action, Color normal, Color over)
+	{
+		onClick(c, action);
+		c.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				c.setForeground(over);
+			}
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				c.setForeground(normal);
+			}
+		});
+	}
+
 	private static void onClick(Component c, Runnable action)
 	{
 		c.addMouseListener(new MouseAdapter()
@@ -296,65 +401,8 @@ public class ExpectedDropsPanel extends PluginPanel
 	private static final int TAB_RECENT = 2;
 	/** Whether the History section on boss pages is open (it starts folded). */
 	private boolean historyOpen;
-	/**
-	 * History's row limit: 10, then 50, then all (0). Goes back to 10 when another boss is opened. False keeps
-	 * the old fixed 10 and no link; the pixel parity test turns it off (HistoryMoreTest covers it).
-	 */
-	private boolean historyMore = true;
 	private int historyLimit = 10;
 	private String historyLimitBoss;
-	/**
-	 * The raid sections (purple chance by setup, personal bests, points over time) and the PB tags
-	 * in History. Always on for players; the pixel parity test turns it off, because the original
-	 * panel it compares with has none of them.
-	 */
-	private boolean raidExtras = true;
-	/**
-	 * The verdict tiles' look for the rest of the panel: lists in rounded, outlined cards, the trip card with its
-	 * verdict edge, one pill and one tab style, and the Luck over time window row (30 days | 90 days | All). Always on for players; the pixel parity test turns it off, because
-	 * the original panel it compares with is drawn the old way.
-	 */
-	private boolean boxes = true;
-	/**
-	 * The line under the verdict tiles takes turns with other true facts ({@link Texts#notableLines}), under any
-	 * verdict: the next one each time the page is opened or a kill comes in, or on a click. Always on for
-	 * players; the pixel parity test turns it off (the original shows one line, under "On rate" only).
-	 */
-	private boolean moreFacts = true;
-	/**
-	 * The trip card says "Too early" instead of a verdict under {@link Verdict#TRIP_TOO_EARLY_BELOW} uniques expected.
-	 * Always on for players; the pixel parity test turns it off (the original shows a verdict from the first kill).
-	 */
-	private boolean tripEarly = true;
-	/**
-	 * The "Teams" row under History at the group bosses (kills per team size and how they count towards
-	 * expected). Always on for players; the pixel parity test turns it off, because the original panel
-	 * it compares with has no such row.
-	 */
-	private boolean teamSplit = true;
-	/**
-	 * The box with the questions about your older kills, and no verdict at a group boss while your older teams
-	 * are unknown. Always on for players; the pixel parity test turns it off (the original counts them as solo).
-	 */
-	private boolean asks = true;
-	private boolean itemNames = true;
-	/**
-	 * The thin bar under the trip card's sentence. Off for players (the sentence and the rows say the same); the
-	 * pixel parity test turns it on, because the original panel still draws it.
-	 */
-	private boolean tripBar = false;
-	/**
-	 * The collection log line and the guide's progress line say what is left to open ("3 bosses you killed not
-	 * loaded yet", "Collection log: 4 pages not opened yet") with one verb, "opened". Always on for players; the
-	 * pixel parity test turns it off (the original says "Load 3 bosses you killed" and "pages loaded").
-	 */
-	private boolean setupWording = true;
-	/**
-	 * A small triangle after a coloured unique count on the Recent tab, so the colour is not the only sign of
-	 * "clearly more" or "clearly fewer". Always on for players; the pixel parity test turns it off (the original
-	 * draws the count in colour only).
-	 */
-	private boolean uniqueMarks = true;
 	/** Per page: which fact is up, and the expected count it was picked at (a kill changes it). */
 	private final Map<String, Integer> factTurns = new HashMap<>();
 	private final Map<String, Double> factSeenAt = new HashMap<>();
@@ -375,7 +423,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	private boolean pointsChance;
 	private final LuckGraph graph = new LuckGraph();
 	private final JLabel graphHint = new JLabel();
-	/** The Luck over time window row (30 days | 90 days | All); only drawn with {@link #boxes}, and only for long histories. */
+	/** The Luck over time window row (30 days | 90 days | All); only for long histories. */
 	private final JPanel graphWindowRow = new JPanel();
 	private final JLabel graphNote = new JLabel();
 	/** Luck over time: days shown (30 or 90), or 0 for all of it. Not saved: it is All again after a restart. */
@@ -396,75 +444,22 @@ public class ExpectedDropsPanel extends PluginPanel
 	});
 	/** The pages of the "Closest to green log" list being drawn, by boss; null for any other sort. */
 	private Map<String, GreenLog.Page> greenLogPages;
-	/**
-	 * False draws the layout from before the View buttons: the key to the bars on the ITEMS line, no button on the Sort
-	 * row. Only the pixel comparison with the original panel turns it off (see PanelPixelParityTest).
-	 */
-	private boolean viewButtons = true;
-	/**
-	 * The "Trips this session" list on the Recent tab. Always on for players; the pixel parity test turns it
-	 * off, because the original panel it compares with has none (TripListTest covers the rows).
-	 */
-	private boolean tripList = true;
 
-	/**
-	 * A row of pieces that come one per drop (the Hydra's ring pieces, "pieces" in bosses.json) counts as done
-	 * on the Time page and in the log forecast only with every piece, and its time is for the pieces still
-	 * missing. Always on for players; the pixel parity test turns it off, because the original panel counts
-	 * one copy as done (LogPiecesTest covers the engine side).
-	 */
-	private boolean logPieces = true;
-
-	/**
-	 * Bars with tabs, Expected tab: the first row (Any unique, or the account total) says "6.85 expected by now"
-	 * instead of a "progress to the next one" bar and the count rounded down, which players read as a chance. Always
-	 * on for players; the pixel parity test turns it off, because the original draws the bar (TotalBarTextTest).
-	 */
-	private boolean totalBarText = true;
 	/**
 	 * True once the page being drawn has shown something the item view changes (bars, table, rings or gauge). The View
 	 * buttons are only shown then: on a page without such rows (Time, Single drops, an empty list, a boss whose
 	 * items are all shared) they would do nothing.
 	 */
 	private boolean viewApplies;
-	/**
-	 * Lists that stop at a few entries (the Pets groups, Recent's latest uniques) say how many there are and let you
-	 * "show all". False draws them capped without the note, as before. Only the pixel comparison with the original
-	 * panel turns it off (see PanelPixelParityTest; CappedListNotesTest covers the notes).
-	 */
-	private boolean cappedListNotes = true;
 	/** Recent: the whole list of latest uniques instead of the newest {@link #RECENT_SHOWN}. */
 	private boolean recentAll;
 	/** Pets: the whole list of the pets you have, and of the pets you don't, instead of the first {@link #TOP_PETS_SHOWN}. */
 	private boolean petsHaveAll;
 	private boolean petsDryAll;
-	/**
-	 * Notes under the Single drops and Time pages are as wide as the panel's text ({@link Theme#TEXT_WIDTH}), so they wrap
-	 * instead of running past the right edge. Always on for players; the pixel parity test turns it off, because the
-	 * original panel sets them wider than the panel (NoteWidthTest covers the fix).
-	 */
-	private boolean fixedNoteWidths = true;
 
-	/** The width in pixels of a note's text: the panel's text width, or the original's {@code legacyPx} for the parity test. */
-	private int noteWidth(int legacyPx)
-	{
-		return fixedNoteWidths ? Theme.TEXT_WIDTH : legacyPx;
-	}
-
-	/**
-	 * Long names in the Time, Items and account rows break at spaces onto more lines (see {@link VerdictTile#wrapIfLong})
-	 * and the chance rings' names keep two lines ending in "...", instead of Swing cutting them off. Always on for
-	 * players; the pixel parity test turns it off, because the original panel cuts names off.
-	 */
-	private boolean wrapNames = true;
 	/** Width a row has for its contents with the scrollbar showing (the panel is 225 wide), and the most lines a name takes. */
 	private static final int ROW_WIDTH = 214;
 	private static final int NAME_LINES = 3;
-	/**
-	 * Item rows (the bars view) can take the keyboard focus, carry the item's name for screen readers and show their
-	 * tooltip while focused. Nothing is drawn differently, and no name goes inside the bars. Always on for players;
-	 * the pixel parity test turns it off, because the original panel has no focusable rows.
-	 */
 	/** Saves the chosen item view (the same setting as Display > Item view). */
 	private Consumer<ItemView> setItemView = view -> { };
 	/** The View button on the account overview's Sort row, and the one on a boss page's Items line. */
@@ -478,6 +473,8 @@ public class ExpectedDropsPanel extends PluginPanel
 	private final JLabel syncLabel = new JLabel();
 	/** Boss pages: GE value received vs expected, weighed by price (the verdict only counts). */
 	private final JLabel valueLabel = new JLabel();
+	/** The Items collected line under the tiles (see {@link #showCollected}). */
+	private final JPanel collectedBox = new JPanel(new GridLayout(1, 1));
 	/** Two answers side by side: how many uniques, and what they're worth. */
 	private final JPanel verdictTiles = new JPanel()
 	{
@@ -552,9 +549,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 		keepTooltipsOpen();
 
-		JPanel top = new JPanel();
-		top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-		clear(top);
+		JPanel top = stack();
 
 		JLabel title = new JLabel("On Rate");
 		bold(title);
@@ -563,9 +558,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		gray(helpLabel);
 		hand(helpLabel);
 		onClick(helpLabel, () -> toggleHelp());
-		JPanel titleRow = new JPanel(new BorderLayout());
-		clear(titleRow);
-		left(titleRow);
+		JPanel titleRow = bar(0);
 		titleRow.add(title, BorderLayout.WEST);
 		// one click back to the account overview, wherever you are (only on a boss page)
 		installTitleLink(accountLink, "Back to the account overview", () -> showBoss(ACCOUNT));
@@ -670,9 +663,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				showBoss(bossSelect.getItemAt(0));
 			}
 		});
-		JPanel searchRow = new JPanel(new BorderLayout(4, 0));
-		clear(searchRow);
-		left(searchRow);
+		JPanel searchRow = bar(4);
 		searchRow.add(searchField, BorderLayout.CENTER);
 		maxHeight(searchRow, 26);
 		top.add(searchRow);
@@ -720,9 +711,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		headerIcon.setPreferredSize(new Dimension(36, 32));
 		center(headerIcon);
 		header.add(headerIcon, BorderLayout.WEST);
-		JPanel names = new JPanel();
-		names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
-		clear(names);
+		JPanel names = stack();
 		bold(headerName);
 		headerName.setForeground(Color.WHITE);
 		small(kcLabel);
@@ -741,6 +730,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		left(verdictTiles);
 		verdictTiles.setBorder(new EmptyBorder(Theme.HAIR, 0, Theme.S, 0));
 		top.add(verdictTiles);
+		clear(collectedBox);
+		left(collectedBox);
+		collectedBox.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
+		hide(collectedBox);
+		top.add(collectedBox);
 		small(notableLabel);
 		gray(notableLabel);
 		left(notableLabel);
@@ -815,12 +809,10 @@ public class ExpectedDropsPanel extends PluginPanel
 		clear(itemsHeading);
 		left(itemsHeading);
 		itemsHeading.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
-		JPanel itemsLine = new JPanel(new BorderLayout(6, 0));
-		clear(itemsLine);
-		left(itemsLine);
+		JPanel itemsLine = bar(6);
 		itemsLine.add(smallLabel("ITEMS", Theme.TEXT_MUTED), BorderLayout.WEST);
 		// icon and arrow only, as on the account overview's Sort row; the view's name is in its tooltip
-		bossViewChip.setCompact(true);
+		
 		itemsLine.add(bossViewChip, BorderLayout.EAST);
 		maxHeight(itemsLine, 24);
 		itemsHeading.add(itemsLine);
@@ -877,9 +869,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
 		clear(rowsPanel);
 
-		JPanel bottom = new JPanel();
-		bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
-		clear(bottom);
+		JPanel bottom = stack();
 		small(noteLabel);
 		gray(noteLabel);
 		left(noteLabel);
@@ -1214,10 +1204,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			// one page that can't be drawn mustn't freeze the whole panel
 			log.warn("On Rate could not draw {}", selectedPage(), e);
 			rowsPanel.removeAll();
-			JLabel error = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>Something went wrong drawing this page. "
-				+ "Pick another boss, or the account, to carry on.</body></html>", Theme.TEXT_MUTED);
-			left(error);
-			rowsPanel.add(error);
+			addNote(Theme.wrap("Something went wrong drawing this page. "
+				+ "Pick another boss, or the account, to carry on.", Theme.TEXT_WIDTH), Theme.TEXT_MUTED, null);
 		}
 		finally
 		{
@@ -1305,17 +1293,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		repaint();
 	}
 
-	/** For tests: whether the "?" help block / the About block is open. */
-	boolean isHelpOpen()
-	{
-		return helpOpen;
-	}
-
-	boolean isAboutOpen()
-	{
-		return aboutOpen;
-	}
-
 	/** Recomputes and redraws the selected page (see {@link #refresh()}). */
 	private void draw()
 	{
@@ -1338,14 +1315,10 @@ public class ExpectedDropsPanel extends PluginPanel
 			drawing = false;
 			insightsThisDraw.clear();
 		}
-		if (boxes)
-		{
-			// every run of list rows into one card, like the verdict tiles
-			Card.box(rowsPanel);
-			Card.box(topItemsPanel);
-		}
-		helpCard.setBoxed(boxes);
-		aboutCard.setBoxed(boxes);
+		// every run of list rows into one card, like the verdict tiles
+		Card.box(rowsPanel);
+		Card.box(topItemsPanel);
+
 		updateFooter();
 	}
 
@@ -1532,26 +1505,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		bold(link);
 		link.setForeground(Theme.TEXT);
 		hand(link);
-		link.addMouseListener(new MouseAdapter()
-		{
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
-				action.run();
-			}
-
-			@Override
-			public void mouseEntered(MouseEvent e)
-			{
-				link.setForeground(Theme.ACCENT);
-			}
-
-			@Override
-			public void mouseExited(MouseEvent e)
-			{
-				link.setForeground(Theme.TEXT);
-			}
-		});
+		link(link, () -> action.run(), Theme.TEXT, Theme.ACCENT);
 	}
 
 	private void drawPage()
@@ -1696,8 +1650,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			// "very dry" for the wrong reason. Wait for the log page.
 			verdictLabel.setText("Not synced");
 			gray(verdictLabel);
-			verdictLabel.setToolTipText("<html><body style='width: " + Theme.TIP_WIDE + "px'>On Rate knows your kill count, but not the drops "
-				+ "you got before you installed it. Open the page below once and your verdict shows up.</body></html>");
+			verdictLabel.setToolTipText(Theme.wrap("On Rate knows your kill count, but not the drops "
+				+ "you got before you installed it. Open the page below once and your verdict shows up.", Theme.TIP_WIDE));
 			summaryLabel.setText(any.getExpected() < 0.005 ? "" : fmt("%s %s expected by now",
 				formatExpected(any.getExpected()), raid ? "purples" : "uniques"));
 		}
@@ -1717,7 +1671,12 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		rangeHighAny = stats.rangeHigh() == null ? null : stats.rangeHigh().getAnyRow();
 		showTiles(unsynced || sharedOnly || noTeams ? null : any, value, lastValueTip, raid ? "purples" : "uniques", counted, null,
-			moreFacts && !unsynced && !sharedOnly ? bossFacts(stats, counted, raid, delve) : Collections.emptyList(), true);
+			!unsynced && !sharedOnly ? bossFacts(stats, counted, raid, delve) : Collections.emptyList(), true);
+		if (!unsynced && !noTeams)
+		{
+			showCollected(counted, Tracker.unit(stats.getBoss()),
+				tracker.getCatalog().poolsOf(stats.getBoss()).isEmpty() ? null : "Not counted: items other bosses drop too.");
+		}
 		rangeHighAny = null;
 		if (noTeams)
 		{
@@ -1729,7 +1688,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			hide(verdictLabel);
 			hide(summaryLabel);
 		}
-		renderAsk(stats, unit, asks && !unsynced);
+		renderAsk(stats, unit, !unsynced);
 		lastHintTip = null;
 		String hint = unsynced ? null : settingsHint(stats);
 		Color hintColor = ColorScheme.LIGHT_GRAY_COLOR;
@@ -1756,13 +1715,13 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		renderBossPools(stats, o.getItemView());
 		// the ITEMS line and its View button only when the page drew rows that follow the view
-		itemsHeading.setVisible(viewButtons && viewApplies);
+		itemsHeading.setVisible(viewApplies);
 		renderHistory(stats, unit);
-		if (raid && raidExtras)
+		if (raid)
 		{
 			renderRaidInsights(stats, o.isGeValue());
 		}
-		else if (!raid && raidExtras && logTableAllowed(stats.getBoss()) && !sharedOnly)
+		else if (!raid && logTableAllowed(stats.getBoss()) && !sharedOnly)
 		{
 			renderBossLogForecast(stats);
 		}
@@ -1838,9 +1797,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			{
 				// fixed when On Rate started counting: the team it saw first
 				Double share = tracker.olderShare(stats.getBoss().getName());
-				olderNote = asks ? share == null ? older > 0 ? "Not counted until you enter your teams above." : null
-					: fmt("Counted as a team of %.1f.", 1 / share)
-					: share == null || share <= 0 ? null : fmt("Counted at the team On Rate first saw (%.1f players).", 1 / share);
+				olderNote = share == null ? older > 0 ? "Not counted until you enter your teams above." : null
+					: fmt("Counted as a team of %.1f.", 1 / share);
 			}
 			note.append(teamSizeNote(seen, stats.getKillCount(), olderNote));
 		}
@@ -1885,10 +1843,10 @@ public class ExpectedDropsPanel extends PluginPanel
 		expectedTab.getAccessibleContext().setAccessibleName(tabAccessibleName("Expected", tab == Tab.EXPECTED));
 		receivedTab.getAccessibleContext().setAccessibleName(tabAccessibleName("Received", tab == Tab.RECEIVED));
 		// the card look: the same tabs as Bosses / Items / Recent (bold, one thin line under the row)
-		Font font = boxes ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeSmallFont();
+		Font font = FontManager.getRunescapeBoldFont();
 		expectedTab.setFont(font);
 		receivedTab.setFont(font);
-		tabsRow.setBorder(boxes ? BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.OUTLINE) : null);
+		tabsRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.OUTLINE));
 	}
 
 	/**
@@ -1933,7 +1891,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			sb.append(fmt("<br><br>%,d raid%s used the real team size from the end-of-raid board instead of the setting. "
 				+ "ToB has no points: the team chance from the settings is divided by that team size.",
-				boards, boards == 1 ? "" : "s"));
+				boards, plural(boards)));
 		}
 		int archives = 0;
 		int players = 0;
@@ -1949,7 +1907,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			sb.append(fmt("<br><br>%,d raid%s used the team On Rate counted around you at the end (%.1f players on average). "
 				+ "On Rate didn't see every fight of those raids, so each assumes an even share of the damage and no deaths.",
-				archives, archives == 1 ? "" : "s", players / (double) archives));
+				archives, plural(archives), players / (double) archives));
 		}
 		return sb.toString();
 	}
@@ -1960,10 +1918,6 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	/** Set before {@link #showTiles} on an estimate boss page, null otherwise. */
 	private String estimateNote;
-	/** The line {@link #showLastUnique} set, or null. */
-	private String lastUniqueText;
-	/** The notable line set by the last {@link #showTiles}, or null. */
-	private String notableText;
 
 	/**
 	 * The boss page's "Any" at the upper end of the range, while a drop whose rate changed has older kills
@@ -1980,27 +1934,20 @@ public class ExpectedDropsPanel extends PluginPanel
 		// adds up every boss and keeps its verdicts)
 		boolean early = bossPage && tiles && any.getExpected() < Texts.TOO_EARLY_BELOW;
 		String notable;
-		if (moreFacts)
-		{
-			// one true fact under any verdict, taking turns (the GP value only counts when its tile is shown)
-			double valueLuck = value != null && value[1] >= 1 ? value[2] : Double.NaN;
-			List<String> facts = early || !tiles ? Collections.emptyList()
-				: Texts.notableLines(items, bosses, luck, valueLuck, what, pageFacts);
-			factCount = facts.size();
-			notable = facts.isEmpty() ? null : facts.get(factTurn(any.getExpected()) % facts.size());
-			boolean more = factCount > 1;
-			notableLabel.setCursor(more ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
-			notableLabel.setToolTipText(more ? "Click for another fact" : null);
-		}
-		else
-		{
-			// "On rate" says little by itself: one notable fact under it, when there is one
-			notable = !early && Verdict.isOnRate(luck) ? Texts.notableLine(items) : null;
-		}
-		notableText = notable;
-		notableLabel.setText(notable == null ? "" : "<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + html(notable) + "</body></html>");
+		// one true fact under any verdict, taking turns (the GP value only counts when its tile is shown)
+		double valueLuck = value != null && value[1] >= 1 ? value[2] : Double.NaN;
+		List<String> facts = early || !tiles ? Collections.emptyList()
+			: Texts.notableLines(items, bosses, luck, valueLuck, what, pageFacts);
+		factCount = facts.size();
+		notable = facts.isEmpty() ? null : facts.get(factTurn(any.getExpected()) % facts.size());
+		boolean more = factCount > 1;
+		notableLabel.setCursor(more ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
+		notableLabel.setToolTipText(more ? "Click for another fact" : null);
+	
+		notableLabel.setText(notable == null ? "" : Theme.wrap(html(notable), Theme.TEXT_WIDTH));
 		notableLabel.setVisible(notable != null);
 		verdictTiles.setVisible(tiles);
+		hide(collectedBox);
 		verdictLabel.setVisible(!tiles);
 		summaryLabel.setVisible(!tiles);
 		if (!tiles)
@@ -2088,7 +2035,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** A click on the line under the verdict: the next fact. */
 	private void nextFact()
 	{
-		if (!moreFacts || factCount < 2 || factPage == null)
+		if (factCount < 2 || factPage == null)
 		{
 			return;
 		}
@@ -2107,7 +2054,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			verdictLabel.setText("No " + units + " yet");
 			gray(verdictLabel);
 			summaryLabel.setText(any.getReceived() == 0 && any.getExpected() <= 0 ? ""
-				: fmt("%,d unique%s \u00b7 %s expected", any.getReceived(), any.getReceived() == 1 ? "" : "s",
+				: fmt("%,d unique%s \u00b7 %s expected", any.getReceived(), plural(any.getReceived()),
 				formatExpected(any.getExpected())));
 			return;
 		}
@@ -2115,7 +2062,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		verdictLabel.setForeground(Palette.onRow(luckColor(luck).brighter()));
 		verdictLabel.setToolTipText(capital(sharesLine(any.getShares(), any.getReceived())) + ".");
 		summaryLabel.setText(fmt("<html>%,d unique%s \u00b7 %s expected<br>%s</html>",
-			any.getReceived(), any.getReceived() == 1 ? "" : "s", formatExpected(any.getExpected()),
+			any.getReceived(), plural(any.getReceived()), formatExpected(any.getExpected()),
 			capital(luckShort(any.getShares(), any.getReceived()))));
 	}
 
@@ -2205,21 +2152,32 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		showTiles(account.getRows().isEmpty() ? null : total, accountValue, valueTooltip(account), "uniques", accountItems, account.getRows(),
 			Collections.emptyList(), false);
+		List<RowStats> collected = new ArrayList<>();
+		for (RowStats row : accountItems)
+		{
+			if (!row.waiting())
+			{
+				collected.add(row);
+			}
+		}
+		for (SharedPool pool : tracker.sharedPools(raidSettings.get()))
+		{
+			// pets are their own list; a shared item counts only when every boss that drops it has a known kill count
+			if (pool.isComplete() && !pool.getItemName().startsWith("Pet "))
+			{
+				collected.add(pool.toRow());
+			}
+		}
+		showCollected(collected, null, "Items several bosses drop count once, when On Rate knows every kill count.");
 
 		showLastUnique();
-		if (!moreFacts && notableText != null && lastUniqueText != null)
-		{
-			// one quiet block under the tiles instead of two
-			lastUniqueLabel.setText(Theme.wrap(html(notableText + " " + lastUniqueText), Theme.TEXT_WIDTH));
-			hide(notableLabel);
-		}
 
 		List<HistoryPoint> history = tracker.history();
 		// a window (30 or 90 days, ending today) only zooms in on the same cumulative line; session-only, All by default
 		long historySpan = LuckWindow.span(history);
 		int windowDays = 0;
 		graphWindowRow.removeAll();
-		if (boxes && o.isLuckGraph() && historySpan > 30)
+		if (o.isLuckGraph() && historySpan > 30)
 		{
 			boolean has90 = historySpan > 90;
 			windowDays = graphWindow == 30 || graphWindow == 90 && has90 ? graphWindow : 0;
@@ -2237,19 +2195,19 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		String graphNoteText = "";
 		String graphHintText = history.size() >= 2 ? ""
-			: "<html><body style='width: " + Theme.TEXT_WIDTH + "px'>On Rate saves one point a day. Your line starts to show from tomorrow.</body></html>";
+			: Theme.wrap("On Rate saves one point a day. Your line starts to show from tomorrow.", Theme.TEXT_WIDTH);
 		if (windowDays > 0)
 		{
 			long today = LocalDate.now().toEpochDay();
 			long from = LuckWindow.start(today, windowDays);
 			List<HistoryPoint> shown = LuckWindow.select(history, from, today);
 			graph.setWindow(shown, from, today);
-			graphNoteText = "<html><body style='width: " + Theme.TEXT_WIDTH + "px'>Your whole account's luck on each day, not just the drops from these "
-				+ windowDays + " days.</body></html>";
+			graphNoteText = Theme.wrap("Your whole account's luck on each day, not just the drops from these "
+				+ windowDays + " days.", Theme.TEXT_WIDTH);
 			if (LuckWindow.inside(shown, from) == 0)
 			{
-				graphHintText = "<html><body style='width: " + Theme.TEXT_WIDTH + "px'>No kills in the last " + windowDays
-					+ " days, so the line stays where it was.</body></html>";
+				graphHintText = Theme.wrap("No kills in the last " + windowDays
+					+ " days, so the line stays where it was.", Theme.TEXT_WIDTH);
 			}
 		}
 		else
@@ -2325,7 +2283,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			renderItemsTab(account, o.getItemView());
 			// the Items tab has no sort list; the View button stays only where the page drew rows that follow the view
-			if (viewButtons && viewApplies)
+			if (viewApplies)
 			{
 				sortControls(false);
 			}
@@ -2346,7 +2304,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 
 		String note = account.getRows().isEmpty() && !unsynced.isEmpty()
-			? "Open the collection log page" + (unsynced.size() == 1 ? "" : "s") + " of " + joinAnd(unsynced) + " to load your past drops. "
+			? "Open the collection log page" + plural(unsynced.size()) + " of " + joinAnd(unsynced) + " to load your past drops. "
 			+ "Your account shows up here once a boss is loaded."
 			: account.getRows().isEmpty()
 			? "Open your collection log and click the pages of the bosses you do, or go kill one. "
@@ -2368,7 +2326,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			summaryLabel.setText("");
 		}
 		setHelp(note);
-		noteLabel.setText(account.getRows().isEmpty() ? "<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + note + "</body></html>" : "");
+		noteLabel.setText(account.getRows().isEmpty() ? Theme.wrap(note, Theme.TEXT_WIDTH) : "");
 		noteLabel.setToolTipText(null);
 	}
 
@@ -2415,14 +2373,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (older > 0)
 		{
 			text += olderNote == null
-				? fmt(" Your %,d earlier kill%s count as solo.", older, older == 1 ? "" : "s")
-				: fmt(" Your %,d earlier kill%s: %s", older, older == 1 ? "" : "s", lowerFirst(olderNote));
+				? fmt(" Your %,d earlier kill%s count as solo.", older, plural(older))
+				: fmt(" Your %,d earlier kill%s: %s", older, plural(older), lowerFirst(olderNote));
 		}
 		return text;
 	}
-
-	/** On Rate's Discord: bugs, wrong rates and ideas. Opened in the browser, never contacted by the plugin. */
-	public static final String DISCORD = "https://discord.gg/gh9fx6T9zn";
 
 	/** On Rate's GitHub issue chooser (bug, wrong drop rate, idea). Opened in the browser, never contacted by the plugin. */
 	public static final String REPORT_URL = "https://github.com/Pyrocrad/On-Rate/issues/new/choose";
@@ -2436,26 +2391,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		left(link);
 		link.setToolTipText("Report a bug or a wrong drop rate, or share an idea. Opens GitHub in your browser.");
 		hand(link);
-		link.addMouseListener(new MouseAdapter()
-		{
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
-				LinkBrowser.browse(REPORT_URL);
-			}
-
-			@Override
-			public void mouseEntered(MouseEvent e)
-			{
-				link.setForeground(Color.WHITE);
-			}
-
-			@Override
-			public void mouseExited(MouseEvent e)
-			{
-				gray(link);
-			}
-		});
+		link(link, () -> LinkBrowser.browse(REPORT_URL), ColorScheme.LIGHT_GRAY_COLOR, Color.WHITE);
 		return link;
 	}
 
@@ -2511,7 +2447,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			return;
 		}
 		gapS(rowsPanel);
-		JLabel line = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + String.join(" \u00b7 ", parts) + "</body></html>",
+		JLabel line = smallLabel(Theme.wrap(String.join(" \u00b7 ", parts), Theme.TEXT_WIDTH),
 			ColorScheme.LIGHT_GRAY_COLOR);
 		left(line);
 		line.setToolTipText(tip.append("</body></html>").toString());
@@ -2529,80 +2465,6 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		Double m = d.getMultiple();
 		return (d.isFirst() && !evenFirst) || m == null ? ColorScheme.LIGHT_GRAY_COLOR : Palette.onRow(luckColor(Math.exp(-m)).brighter());
-	}
-
-	/**
-	 * One block of the Recent tab: the total for these days, then a line per boss. The uniques
-	 * are green when more than expected and orange when fewer; the expected number is on hover.
-	 * Returns false (and adds nothing) when there were no kills.
-	 */
-	private boolean renderDays(String title, List<BossDays> days)
-	{
-		BossDays total = days.get(0);
-		if (total.getKills() == 0 && total.getUniques() == 0)
-		{
-			return false;
-		}
-		JPanel block = new JPanel(new GridLayout(0, 1, 0, 0));
-		darker(block);
-		block.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-		left(block);
-		for (BossDays d : days)
-		{
-			boolean isTotal = d.getBoss() == null;
-			BossDefinition boss = isTotal ? null : tracker.getCatalog().byName(d.getBoss());
-			// each boss in its own unit ("5 delves", "2 raids"); the total mixes them, so "kills"
-			String units = boss == null ? "kills" : Tracker.unit(boss);
-			String unitsHere = d.getKills() == 1 ? units.substring(0, units.length() - 1) : units;
-			double luck = Luck.of(d.getUniques(), d.getExpected());
-			Color uniquesColor = Double.isNaN(luck) || d.getExpected() <= 0 || (luck >= 0.35 && luck <= 0.65)
-				? Color.WHITE : Palette.onRow(luckColor(luck).brighter());
-			JPanel line = new JPanel(new BorderLayout(6, 0));
-			darker(line);
-			// boss names in the normal font, a size up from the small one, so they're easy to read
-			JLabel name = isTotal ? boldLabel(title) : new JLabel(d.getBoss());
-			if (!isTotal)
-			{
-				name.setFont(FontManager.getRunescapeFont());
-				name.setForeground(Theme.TEXT);
-				name.setBorder(new EmptyBorder(0, Theme.M, 0, 0));
-			}
-			line.add(name, BorderLayout.CENTER);
-			String color = fmt("#%06x", uniquesColor.getRGB() & 0xFFFFFF);
-			String mark = uniqueMarks
-				? Texts.uniquesMark(luck, d.getExpected(), FontManager.getRunescapeFont().canDisplay(Texts.MARK_MORE.charAt(0))) : "";
-			JLabel numbers = smallLabel(fmt("<html>%,d %s \u00b7 <font color='%s'>%,d%s%s</font></html>", d.getKills(),
-				unitsHere,
-				color, d.getUniques(), isTotal ? (d.getUniques() == 1 ? " unique" : " uniques") : "",
-				mark.isEmpty() ? "" : " <font size='-2'>" + mark + "</font>"),
-				ColorScheme.LIGHT_GRAY_COLOR);
-			numbers.setFont(FontManager.getRunescapeFont());
-			line.add(numbers, BorderLayout.EAST);
-			Tip dayTip = new Tip((isTotal ? "All bosses" : d.getBoss()) + ", " + title.toLowerCase(Locale.ROOT))
-				.row(capital(units), fmt("%,d", d.getKills()))
-				.row("Uniques", fmt("%,d", d.getUniques()))
-				.row("Expected", "about " + formatExpected(d.getExpected()));
-			if (!Double.isNaN(luck) && d.getExpected() > 0)
-			{
-				dayTip.row("Compared", capital(luckPercent(Poisson.shares(d.getUniques(), d.getExpected()), d.getUniques())), uniquesColor);
-			}
-			if (isTotal)
-			{
-				dayTip.note(uniqueMarks
-					? "A coloured unique count means clearly more (\u25b2) or fewer (\u25bc) than expected."
-					: "A coloured unique count means clearly more or fewer than expected.");
-			}
-			addUniqueNames(dayTip, isTotal, d, days);
-			String tip = dayTip.wide();
-			String bossName = d.getBoss();
-			// a boss line opens that boss's page
-			setTip(line, tip, isTotal ? null : () -> showBoss(bossName));
-			block.add(line);
-		}
-		fullWidth(block);
-		hair(rowsPanel);
-		rowsPanel.add(Card.row(block));
-		return true;
 	}
 
 	/**
@@ -2652,80 +2514,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		return after.startsWith("after ") ? after.substring("after ".length()) : after;
 	}
 
-	/** The account's Recent tab: today, the last 7 days and the latest uniques across every boss. */
-	private void renderRecentTab()
-	{
-		if (recentTabs)
-		{
-			renderRecentSwitched();
-			return;
-		}
-		long nowMs = System.currentTimeMillis();
-		boolean days = renderDays("Today", tracker.recentDays(1, nowMs));
-		days |= renderDays("Last 7 days", tracker.recentDays(7, nowMs));
-		if (days)
-		{
-			gapM(rowsPanel);
-		}
-		List<TripStats> trips = tripList ? tracker.recentTrips(nowMs) : Collections.emptyList();
-		if (!trips.isEmpty())
-		{
-			JLabel tripsTitle = smallLabel("TRIPS THIS SESSION", ColorScheme.LIGHT_GRAY_COLOR);
-			left(tripsTitle);
-			tripsTitle.setToolTipText("Kept until RuneLite closes or you switch account. Today and Last 7 days above are saved.");
-			rowsPanel.add(tripsTitle);
-			for (TripStats t : trips)
-			{
-				hair(rowsPanel);
-				rowsPanel.add(tripRow(t, nowMs));
-			}
-			gapM(rowsPanel);
-		}
-		List<RecentDrop> recent = tracker.recentDrops(cappedListNotes ? Integer.MAX_VALUE : RECENT_SHOWN);
-		int recentTotal = recent.size();
-		boolean recentCapped = cappedListNotes && recentTotal > RECENT_SHOWN;
-		if (recentCapped)
-		{
-			// the heading carries "top 10 of N \u00b7 show all"
-			int recentShown = recentAll ? recentTotal : RECENT_SHOWN;
-			dropListTitle("LATEST UNIQUES", recentShown, recentTotal, RECENT_SHOWN, () -> recentAll = !recentAll,
-				"Your latest uniques across every boss, newest first.");
-			recent = recent.subList(0, recentShown);
-		}
-		else if (!recent.isEmpty())
-		{
-			JLabel latest = smallLabel("LATEST UNIQUES", ColorScheme.LIGHT_GRAY_COLOR);
-			left(latest);
-			rowsPanel.add(latest);
-		}
-		if (recent.isEmpty())
-		{
-			JLabel none = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>No uniques seen yet. They show up here from now on.</body></html>",
-				ColorScheme.LIGHT_GRAY_COLOR);
-			left(none);
-			none.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
-			rowsPanel.add(none);
-			return;
-		}
-		long now = System.currentTimeMillis();
-		for (RecentDrop r : recent)
-		{
-			hair(rowsPanel);
-			rowsPanel.add(recentDropRow(r, now));
-		}
-	}
-
 	/** The Recent tab's pages: the latest uniques, the last 7 days by boss, and this session's trips. */
 	private static final int RECENT_UNIQUES = 0;
 	private static final int RECENT_BOSSES = 1;
 	private static final int RECENT_TRIPS = 2;
 
-	/**
-	 * The Recent tab as tiles (Today, Last 7 days) with a switch under them (Uniques, By boss, Trips) and one list at a
-	 * time, like the Items tab. Always on for players; the pixel parity test turns it off, because the original
-	 * Recent tab is the plain text one (RecentTabTest covers this one).
-	 */
-	private boolean recentTabs = true;
 	private int recentView = RECENT_UNIQUES;
 
 	/** One of the two tiles above the Recent switch: kills and uniques for these days, coloured when clearly more or fewer than expected. */
@@ -2734,7 +2527,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		double luck = Luck.of(total.getUniques(), total.getExpected());
 		boolean clear = !Double.isNaN(luck) && total.getExpected() > 0 && (luck < 0.35 || luck > 0.65);
 		Color colour = clear ? Palette.onRow(luckColor(luck).brighter()) : Theme.TEXT;
-		String mark = clear && uniqueMarks
+		String mark = clear
 			? Texts.uniquesMark(luck, total.getExpected(), FontManager.getRunescapeFont().canDisplay(Texts.MARK_MORE.charAt(0))) : "";
 		Tip tip = new Tip(title)
 			.row("Kills", fmt("%,d", total.getKills()))
@@ -2775,7 +2568,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/** The Recent tab: the two tiles, the switch, and the page the switch is on. */
-	private void renderRecentSwitched()
+	private void renderRecentTab()
 	{
 		long nowMs = System.currentTimeMillis();
 		List<BossDays> week = tracker.recentDays(7, nowMs);
@@ -2816,11 +2609,8 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** A quiet note under the switch. */
 	private void recentNote(String text)
 	{
-		JLabel note = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + text + "</body></html>",
-			ColorScheme.LIGHT_GRAY_COLOR);
-		left(note);
-		note.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
-		rowsPanel.add(note);
+		addNote(Theme.wrap(text, Theme.TEXT_WIDTH),
+			ColorScheme.LIGHT_GRAY_COLOR, new EmptyBorder(0, 0, Theme.S, 0));
 	}
 
 	/** Recent, Uniques: the latest uniques as cards, with the "top 10 of N, show all" heading. */
@@ -2869,10 +2659,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			double luck = Luck.of(d.getUniques(), d.getExpected());
 			boolean clear = !Double.isNaN(luck) && d.getExpected() > 0 && (luck < 0.35 || luck > 0.65);
 			Color colour = clear ? Palette.onRow(luckColor(luck).brighter()) : Theme.TEXT;
-			JPanel panel = new JPanel(new BorderLayout(6, 0));
-			darker(panel);
-			panel.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-			left(panel);
+			JPanel panel = darkRow(6);
 			panel.add(itemIcon(boss == null ? null : bossIconItem(boss), d.getBoss(), 28), BorderLayout.WEST);
 			JPanel text = new JPanel(new GridLayout(2, 1, 0, 0));
 			clear(text);
@@ -2911,7 +2698,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** Recent, Trips: this session's finished trips. */
 	private void renderRecentTrips(long nowMs)
 	{
-		List<TripStats> trips = tripList ? tracker.recentTrips(nowMs) : Collections.emptyList();
+		List<TripStats> trips = tracker.recentTrips(nowMs);
 		if (trips.isEmpty())
 		{
 			recentNote("No finished trips yet.");
@@ -2976,18 +2763,13 @@ public class ExpectedDropsPanel extends PluginPanel
 		long now = System.currentTimeMillis();
 		List<RecentDrop> lucky = tracker.dropsByLuck(true, Integer.MAX_VALUE);
 		List<Wait> waits = allWaits(account);
-		JLabel note = smallLabel("<html><body style='width: " + noteWidth(190) + "px'>Single drops, each judged once by how long it took. "
-			+ "The Items page shows where you stand now.</body></html>", Theme.TEXT_MUTED);
-		left(note);
-		rowsPanel.add(note);
+		addNote(Theme.wrap("Single drops, each judged once by how long it took. "
+			+ "The Items page shows where you stand now.", Theme.TEXT_WIDTH), Theme.TEXT_MUTED, null);
 		if (lucky.isEmpty() && waits.isEmpty())
 		{
-			JLabel none = smallLabel("<html><body style='width: " + noteWidth(190) + "px'>No single drops with a known wait yet. They appear as you get "
-				+ "uniques. For one you got before, right-click the item and choose \"I got this at kill...\".</body></html>",
-				ColorScheme.LIGHT_GRAY_COLOR);
-			left(none);
-			none.setBorder(new EmptyBorder(Theme.M, 0, 0, 0));
-			rowsPanel.add(none);
+			addNote(Theme.wrap("No single drops with a known wait yet. They appear as you get "
+				+ "uniques. For one you got before, right-click the item and choose \"I got this at kill...\".", Theme.TEXT_WIDTH),
+				ColorScheme.LIGHT_GRAY_COLOR, new EmptyBorder(Theme.M, 0, 0, 0));
 			return;
 		}
 		if (!lucky.isEmpty())
@@ -3024,11 +2806,9 @@ public class ExpectedDropsPanel extends PluginPanel
 	private void dropListTitle(String heading, int shown, int total, int base, Runnable toggle, String help)
 	{
 		gapM(rowsPanel);
-		JPanel line = new JPanel(new BorderLayout());
-		clear(line);
-		left(line);
+		JPanel line = bar(0);
 		JLabel title = smallLabel(heading, ColorScheme.LIGHT_GRAY_COLOR);
-		title.setToolTipText("<html><body style='width: " + Theme.TIP_WIDE + "px'>" + help + "</body></html>");
+		title.setToolTipText(Theme.wrap(help, Theme.TIP_WIDE));
 		line.add(title, BorderLayout.WEST);
 		if (total > base)
 		{
@@ -3044,26 +2824,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				toggle.run();
 				refresh();
 			};
-			more.addMouseListener(new MouseAdapter()
-			{
-				@Override
-				public void mouseClicked(MouseEvent e)
-				{
-					flip.run();
-				}
-
-				@Override
-				public void mouseEntered(MouseEvent e)
-				{
-					more.setForeground(Color.WHITE);
-				}
-
-				@Override
-				public void mouseExited(MouseEvent e)
-				{
-					gray(more);
-				}
-			});
+			link(more, () -> flip.run(), ColorScheme.LIGHT_GRAY_COLOR, Color.WHITE);
 			line.add(more, BorderLayout.EAST);
 		}
 		else
@@ -3080,10 +2841,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private JPanel threeLineRow(String item, String name, String where, String luck, Color luckColor, String pill)
 	{
-		JPanel panel = new JPanel(new BorderLayout(6, 0));
-		darker(panel);
-		panel.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-		left(panel);
+		JPanel panel = darkRow(6);
 		panel.add(itemIcon(item, name, 28), BorderLayout.WEST);
 		JPanel text = new JPanel(new GridLayout(3, 1, 0, 0));
 		clear(text);
@@ -3098,11 +2856,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			JLabel tag = smallLabel(pill, luckColor);
 			tag.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(luckColor), new EmptyBorder(0, Theme.S, 0, Theme.S)));
-			if (boxes)
-			{
-				// the card look: the tinted pill from under the verdict tiles, same word
-				tag = new LuckPill(pill, luckColor, 0);
-			}
+			// the card look: the tinted pill from under the verdict tiles, same word
+			tag = new LuckPill(pill, luckColor, 0);
+		
 			JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
 			clear(east);
 			east.add(tag);
@@ -3174,10 +2930,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		double luck = t.getLuck();
 		String verdict = Texts.tripVerdict(luck, t.getExpected());
 		boolean early = verdict != null && t.getExpected() < Texts.TOO_EARLY_BELOW;
-		JPanel panel = new JPanel(new BorderLayout(6, 0));
-		darker(panel);
-		panel.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-		left(panel);
+		JPanel panel = darkRow(6);
 		JPanel text = new JPanel(new GridLayout(2, 1, 0, 0));
 		clear(text);
 		JLabel what = smallLabel(t.getBoss() + "  \u00b7 " + Texts.tripCounts(t.getKills(), units, t.getReceived()), Color.WHITE);
@@ -3200,31 +2953,6 @@ public class ExpectedDropsPanel extends PluginPanel
 			tip.row("Compared", capital(luckPercent(t.getShares(), t.getReceived())));
 		}
 		setTip(panel, tip.note("Trips are kept until RuneLite closes or you switch account.").wide(), () -> showBoss(t.getBoss()));
-		return Card.row(panel);
-	}
-
-	/** One latest unique as a row: what and where on top, and underneath when and the wait before it. */
-	private JPanel recentDropRow(RecentDrop r, long now)
-	{
-		KillEntry.DropEntry d = r.getDrop();
-		BossDefinition boss = tracker.getCatalog().byName(r.getBoss());
-		String unit = boss == null ? "kill" : Tracker.unitOne(boss);
-		JPanel panel = new JPanel(new BorderLayout(6, 0));
-		darker(panel);
-		panel.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-		left(panel);
-		JPanel text = new JPanel(new GridLayout(2, 1, 0, 0));
-		clear(text);
-		JLabel what = smallLabel(d.getName() + "  \u00b7 " + whereText(boss, r.getBoss(), r.getKill()), Color.WHITE);
-		what.setFont(FontManager.getRunescapeFont());
-		text.add(what);
-		String after = afterText(d, unit);
-		text.add(smallLabel(daysAgo(r.getKill().getTime(), now) + (after.isEmpty() ? "" : " \u00b7 " + after), multipleColor(d)));
-		panel.add(text, BorderLayout.CENTER);
-		fullWidth(panel);
-		// left click opens the boss; right click is the Remove from History menu
-		setTip(panel, dropTip(r, now), () -> showBoss(r.getBoss()), true);
-		withRemoveMenu(panel, r.getBoss(), r.getKill(), Collections.singletonList(d));
 		return Card.row(panel);
 	}
 
@@ -3267,7 +2995,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		boolean raid = boss.getRaid() != null;
 		// the raids that set a personal best say PB at the end of their line
-		Map<RaidRecord, String> bests = raid && raidExtras
+		Map<RaidRecord, String> bests = raid
 			? personalBestRaids(boss) : Collections.emptyMap();
 		boolean team = boss.isDetectTeam();
 		// delve levels and Colosseum runs: every run is listed with its level or wave
@@ -3275,7 +3003,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		boolean titans = "Royal Titans".equals(boss.getName());
 		boolean dropsOnly = !raid && !team && !delve && !titans;
 		long now = System.currentTimeMillis();
-		int limit = historyMore ? (historyLimit == 0 ? Integer.MAX_VALUE : historyLimit) : 10;
+		int limit = historyLimit == 0 ? Integer.MAX_VALUE : historyLimit;
 		// rows the list could show: one per unique at a drops-only boss, else one per kill
 		int available = 0;
 		int shown = 0;
@@ -3297,12 +3025,12 @@ public class ExpectedDropsPanel extends PluginPanel
 				continue;
 			}
 			// a drops-only boss shows a row for each unique, so those are what the limit counts
-			available += historyMore && dropsOnly ? k.getDrops().size() : 1;
+			available += dropsOnly ? k.getDrops().size() : 1;
 			if (shown >= limit)
 			{
 				continue;
 			}
-			if (!(historyMore && dropsOnly))
+			if (!dropsOnly)
 			{
 				shown++;
 			}
@@ -3332,7 +3060,7 @@ public class ExpectedDropsPanel extends PluginPanel
 						// your estimated contribution when On Rate saw every fight, else the team it counted
 						middle = (r.getContribution() >= 0 ? fmt("share %.0f/700", r.getContribution())
 							: r.getTeamSize() > 0 ? "team of " + r.getTeamSize() : "team unknown")
-							+ (r.getDeaths() > 0 ? " \u00b7 " + r.getDeaths() + " death" + (r.getDeaths() == 1 ? "" : "s") : "")
+							+ (r.getDeaths() > 0 ? " \u00b7 " + r.getDeaths() + " death" + plural(r.getDeaths()) : "")
 							+ chance;
 					}
 					else if (r.getPersonalPoints() > 0)
@@ -3342,7 +3070,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					}
 					else
 					{
-						middle = mode + "team of " + r.getTeamSize() + (r.getDeaths() > 0 ? " \u00b7 " + r.getDeaths() + " death" + (r.getDeaths() == 1 ? "" : "s") : "");
+						middle = mode + "team of " + r.getTeamSize() + (r.getDeaths() > 0 ? " \u00b7 " + r.getDeaths() + " death" + plural(r.getDeaths()) : "");
 					}
 				}
 				else if (team)
@@ -3373,14 +3101,12 @@ public class ExpectedDropsPanel extends PluginPanel
 				boolean byPart = boss.hasParts() && k.getPart() != null && k.getPartKc() != null;
 				for (KillEntry.DropEntry d : k.getDrops())
 				{
-					if (historyMore)
+					if (shown >= limit)
 					{
-						if (shown >= limit)
-						{
-							break;
-						}
-						shown++;
+						break;
 					}
+					shown++;
+				
 					String after = afterText(d, unit).replace("after ", "");
 					Tip dropTip = new Tip(d.getName());
 					if (byPart)
@@ -3423,7 +3149,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			addHistoryNote("No uniques since you installed On Rate yet.");
 		}
-		if (historyMore && (available > shown || (historyLimit != 10 && available > 10)))
+		if (available > shown || historyLimit != 10 && available > 10)
 		{
 			addHistoryMoreLink(available, shown, unit, dropsOnly);
 		}
@@ -3449,18 +3175,11 @@ public class ExpectedDropsPanel extends PluginPanel
 						JLabel heading = smallLabel("fractured".equals(boss.getRaid()) ? "Average purple chance from your damage"
 							: "Average purple chance from points", ColorScheme.LIGHT_GRAY_COLOR);
 						left(heading);
-						if (boxes)
-						{
-							// the heading is the first row of the card its part rows go in
-							gapS(rowsPanel);
-							heading.setBorder(new EmptyBorder(Theme.HAIR, 0, Theme.HAIR, 0));
-							rowsPanel.add(Card.row(heading));
-						}
-						else
-						{
-							heading.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
-							rowsPanel.add(heading);
-						}
+						// the heading is the first row of the card its part rows go in
+						gapS(rowsPanel);
+						heading.setBorder(new EmptyBorder(Theme.HAIR, 0, Theme.HAIR, 0));
+						rowsPanel.add(Card.row(heading));
+					
 						hair(rowsPanel);
 						summary = true;
 					}
@@ -3470,17 +3189,17 @@ public class ExpectedDropsPanel extends PluginPanel
 			for (BossPart part : boss.getParts())
 			{
 				addTimeRow(boss.hasParts() && boss.getParts().size() > 1 ? "Time · " + shortMode(part.getName()) : "Time",
-					tracker.killTimes(boss.getName(), part.getName()), -1, raidExtras && !bests.isEmpty());
+					tracker.killTimes(boss.getName(), part.getName()), -1, !bests.isEmpty());
 			}
 		}
 		else if (!delve)
 		{
 			gapS(rowsPanel);
-			rowsPanel.add(cardRow("Seen", fmt("last %,d %s%s", seen, unit, seen == 1 ? "" : "s"), Color.WHITE, tip));
+			rowsPanel.add(cardRow("Seen", fmt("last %,d %s%s", seen, unit, plural(seen)), Color.WHITE, tip));
 			// a boss whose drops are all shared has no expected of its own
 			rowsPanel.add(cardRow("Uniques", boss.getDrops().isEmpty() ? fmt("%,d", drops)
 				: fmt("%,d (%s expected)", drops, formatExpected(stats.getAnyRow().getRate() * seen)), Color.WHITE, tip));
-			if (teamSplit && team)
+			if (team)
 			{
 				addTeamSplitRow(stats);
 			}
@@ -3488,7 +3207,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			// combined page (several fights together) would make "fastest" mean something else, so they keep the average only
 			addTimeRow("Time", tracker.killTimes(boss.getName(), null), team || (boss.hasParts() && boss.getParts().size() > 1) ? -1 : seen, false);
 		}
-		else if (boss.isDelve() && delveTimes)
+		else if (boss.isDelve())
 		{
 			addDelveTimeRow(boss);
 		}
@@ -3513,8 +3232,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		// the same share Statistics uses for the kills from before team counting
 		double olderShare = boss.getTeam() != null ? raidSettings.get().contribution(boss.getTeam(), older)
 			: tracker.olderShare(boss.getName()) != null ? tracker.olderShare(boss.getName()) : 1.0;
-		rowsPanel.add(cardRow("Teams", "<html><body style='width: " + (Theme.TEXT_WIDTH - 50) + "px'><div align='right'>"
-			+ html(text) + "</div></body></html>", Color.WHITE,
+		rowsPanel.add(cardRow("Teams", Theme.wrap("<div align='right'>"
+			+ html(text) + "</div>", Theme.TEXT_WIDTH - 50), Color.WHITE,
 			teamSplitTip(teamKills, kc, olderShare, "Zalcano".equals(boss.getName()))));
 	}
 
@@ -3598,13 +3317,13 @@ public class ExpectedDropsPanel extends PluginPanel
 			String each = e.getKey() >= RaidInsights.TEAM_CAP ? "each a sixth or less"
 				: e.getKey() == 1 ? "each counts in full" : "each counts as 1/" + e.getKey();
 			tip.row(teamWord(e.getKey()), fmt("%,d kill%s, %s = %s",
-				e.getValue(), e.getValue() == 1 ? "" : "s", each, countsAs(counted.get(e.getKey()))));
+				e.getValue(), plural(e.getValue()), each, countsAs(counted.get(e.getKey()))));
 		}
 		int older = Math.max(0, kc - teamKills.values().stream().mapToInt(Integer::intValue).sum());
 		if (older > 0)
 		{
 			tip.row("Earlier", fmt("%,d kill%s from before On Rate counted teams = %s",
-				older, older == 1 ? "" : "s", countsAs(older * olderShare)));
+				older, plural(older), countsAs(older * olderShare)));
 		}
 		tip.row("Counts as", fmt("%s of %,d kills", countsAs(teamSplitShared(teamKills, kc, olderShare)), kc));
 		tip.note("Expected uniques use this share of your kills. Pets and drops each player rolls for aren't scaled. "
@@ -3724,15 +3443,13 @@ public class ExpectedDropsPanel extends PluginPanel
 		left(row);
 		row.setBorder(new EmptyBorder(Theme.S, 0, Theme.S, 0));
 		// the card look: the same control as Items / Pets / Single drops / Time (a filled cell for the choice)
-		JPanel cells = row;
-		if (boxes)
-		{
-			cells = new JPanel(new GridLayout(1, labels.length, Theme.HAIR, 0));
-			cells.setBackground(Theme.SURFACE);
-			cells.setBorder(new EmptyBorder(Theme.HAIR, Theme.HAIR, Theme.HAIR, Theme.HAIR));
-			row.setLayout(new BorderLayout());
-			row.add(cells, BorderLayout.CENTER);
-		}
+		JPanel cells;
+		cells = new JPanel(new GridLayout(1, labels.length, Theme.HAIR, 0));
+		cells.setBackground(Theme.SURFACE);
+		cells.setBorder(new EmptyBorder(Theme.HAIR, Theme.HAIR, Theme.HAIR, Theme.HAIR));
+		row.setLayout(new BorderLayout());
+		row.add(cells, BorderLayout.CENTER);
+	
 		for (int i = 0; i < labels.length; i++)
 		{
 			int index = i;
@@ -3744,11 +3461,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			label.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createMatteBorder(0, 0, 2, 0, on ? Theme.ACCENT : Theme.SURFACE_RAISED),
 				new EmptyBorder(Theme.HAIR, Theme.HAIR, Theme.HAIR, Theme.HAIR)));
-			if (boxes)
-			{
-				label.setOpaque(on);
-				label.setBorder(new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S));
-			}
+			label.setOpaque(on);
+			label.setBorder(new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S));
+		
 			if (!on)
 			{
 				hand(label);
@@ -3789,7 +3504,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		RaidInsights.Setup recent = insights.getRecent();
 		long avg = recent != null && recent.getTimed() >= RaidInsights.MIN_TIMED ? recent.getAverageMillis() : -1;
 		String basis = recent != null
-			? fmt("your last %,d raid%s", recent.getRaids(), recent.getRaids() == 1 ? "" : "s")
+			? fmt("your last %,d raid%s", recent.getRaids(), plural(recent.getRaids()))
 			: "the settings (no raids recorded yet)";
 		renderLogTable(stats, "RAIDS LEFT FOR THE LOG",
 			"How many more raids it takes to have every unique you're missing, at how you raid now. "
@@ -3891,11 +3606,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		for (BossPart part : boss.getParts())
 		{
 			int kc = kills.getOrDefault(part.getName(), 0);
-			JLabel title = smallLabel(part.getName().toUpperCase(Locale.ROOT)
-				+ (kc > 0 ? fmt(" (%,d kills)", kc) : ""), Theme.TEXT_MUTED);
-			left(title);
-			title.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
-			rowsPanel.add(title);
+			addNote(part.getName().toUpperCase(Locale.ROOT)
+				+ (kc > 0 ? fmt(" (%,d kills)", kc) : ""), Theme.TEXT_MUTED, new EmptyBorder(Theme.S, 0, 0, 0));
 			if (kc <= 0)
 			{
 				addHistoryNote("No " + part.getName() + " kills seen yet. Kill it, or open the collection log page, "
@@ -4088,7 +3800,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 			DropDefinition drop = findDrop(stats.getDrops(), r.getLabel());
 			// a row of pieces (the Hydra's ring) is missing until every piece is in; any other row until one is
-			int need = logPieces && drop != null && drop.pieces() > 1 && !drop.isPet()
+			int need = drop != null && drop.pieces() > 1 && !drop.isPet()
 				? drop.piecesMissing(r.getReceived()) : r.getReceived() > 0 ? 0 : 1;
 			if (need == 0)
 			{
@@ -4216,9 +3928,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** A forecast table row: a label, then two right-aligned columns (50% and 90%). */
 	private static JPanel forecastRow(String label, String half, String most, Color color, String tip)
 	{
-		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
-		clear(row);
-		left(row);
+		JPanel row = bar(Theme.S);
 		row.setBorder(new EmptyBorder(Theme.HAIR, 0, Theme.HAIR, 0));
 		JLabel name = smallLabel(label, label.startsWith(" ") ? Theme.TEXT_MUTED : Color.WHITE);
 		row.add(name, BorderLayout.CENTER);
@@ -4349,7 +4059,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		addHistoryNote((hidden > 0 ? "Your top " + SETUPS_SHOWN + " of " + setups.size() + " setups. " : "")
 			+ (gpTab ? "What your purples are worth an hour (GE prices, uniques only). "
 			: "Your purple chance a raid divided by your raid time. ")
-			+ "From " + timed + " timed raid" + (timed == 1 ? "" : "s") + "; raid time is the game's own, without banking. A row needs "
+			+ "From " + timed + " timed raid" + plural(timed) + "; raid time is the game's own, without banking. A row needs "
 			+ RaidInsights.MIN_TIMED + " timed raids.");
 	}
 
@@ -4359,8 +4069,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** One setup: its name (and tag) and value, the details under it, and a bar scaled to the best row. */
 	private JPanel setupRow(String name, String tag, String value, String detail, String right, double fraction, Color barColor, String tip)
 	{
-		JPanel row = new JPanel();
-		row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
+		JPanel row = stack();
 		darker(row);
 		left(row);
 		row.setBorder(BorderFactory.createCompoundBorder(
@@ -4372,15 +4081,11 @@ public class ExpectedDropsPanel extends PluginPanel
 			left(label);
 			row.add(label);
 		}
-		JPanel top = new JPanel(new BorderLayout(Theme.S, 0));
-		clear(top);
-		left(top);
+		JPanel top = bar(Theme.S);
 		top.add(smallLabel(name, Color.WHITE), BorderLayout.CENTER);
 		top.add(smallLabel(value, Color.WHITE), BorderLayout.EAST);
 		row.add(top);
-		JPanel bottom = new JPanel(new BorderLayout(Theme.S, 0));
-		clear(bottom);
-		left(bottom);
+		JPanel bottom = bar(Theme.S);
 		bottom.add(smallLabel(detail, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		bottom.add(smallLabel(right, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
 		row.add(bottom);
@@ -4459,10 +4164,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				part = b.getPart();
 				if (boss.getParts().size() > 1)
 				{
-					JLabel heading = smallLabel(part.toUpperCase(Locale.ROOT), Theme.TEXT_MUTED);
-					left(heading);
-					heading.setBorder(new EmptyBorder(Theme.S, 0, Theme.HAIR, 0));
-					rowsPanel.add(heading);
+					addNote(part.toUpperCase(Locale.ROOT), Theme.TEXT_MUTED, new EmptyBorder(Theme.S, 0, Theme.HAIR, 0));
 				}
 				rowsPanel.add(bestsLine("Team", "Fastest", second, Theme.TEXT_MUTED, null, null));
 			}
@@ -4503,8 +4205,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		JPanel line = new JPanel(new GridLayout(1, 3, Theme.S, 0));
 		line.setBackground(color == Color.WHITE ? ColorScheme.DARKER_GRAY_COLOR : Theme.PANEL);
 		left(line);
-		line.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
+		line.setBorder(rowBorder());
 		line.add(smallLabel(team, color == Color.WHITE ? ColorScheme.LIGHT_GRAY_COLOR : color));
 		JLabel a = smallLabel(fastest, color);
 		right(a);
@@ -4589,11 +4290,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		rowsPanel.add(graph);
 		hair(rowsPanel);
-		JLabel key = smallLabel("<html><font color='" + Theme.hex(new Color(150, 150, 150)) + "'>●</font> a raid  <font color='"
+		addNote("<html><font color='" + Theme.hex(new Color(150, 150, 150)) + "'>●</font> a raid  <font color='"
 			+ Theme.hex(Theme.TEXT) + "'>—</font> last " + RaidPointsGraph.AVERAGE + "  <font color='" + Theme.hex(Theme.RAID_PURPLE)
-			+ "'>◆</font> purple</html>", ColorScheme.LIGHT_GRAY_COLOR);
-		left(key);
-		rowsPanel.add(key);
+			+ "'>◆</font> purple</html>", ColorScheme.LIGHT_GRAY_COLOR, null);
 		List<RaidInsights.Point> all = new ArrayList<>();
 		for (RaidInsights.Point p : raids)
 		{
@@ -4624,13 +4323,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		double avg = sum / points.size();
 		return chance ? fmt("%.1f%% avg", avg * 100) : formatPoints((int) Math.round(avg)) + " avg";
 	}
-
-	/**
-	 * The Doom of Mokhaiotl "Time" row under History, with each delve level's fastest, median and latest time on
-	 * hover. Always on for players; the pixel parity test turns it off, because the original panel has no such row
-	 * (TimeHoverTest covers it).
-	 */
-	private boolean delveTimes = true;
 
 	/**
 	 * A row under History with how long the kills took on average, when any kill has a time, with a hover: the average only when {@code seen} is negative, otherwise also the fastest timed,
@@ -4795,9 +4487,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private void askRow(String text, boolean open, Runnable ask)
 	{
-		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
-		clear(row);
-		left(row);
+		JPanel row = bar(Theme.S);
 		row.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
 		row.add(smallLabel(text, open ? Theme.TEXT : Theme.TEXT_MUTED), BorderLayout.CENTER);
 		JButton button = new JButton(open ? "Enter" : "Change");
@@ -4808,9 +4498,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		button.addActionListener(e ->
 		{
 			ask.run();
-			save.run();
-			dropPendingNumbers();
-			refresh();
+			changed();
 		});
 		row.add(button, BorderLayout.EAST);
 		askBox.add(row);
@@ -4885,11 +4573,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private JLabel addHistoryNote(String text)
 	{
-		JLabel note = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + text + "</body></html>", ColorScheme.LIGHT_GRAY_COLOR);
-		left(note);
-		note.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
-		rowsPanel.add(note);
-		return note;
+		return addNote(Theme.wrap(text, Theme.TEXT_WIDTH), ColorScheme.LIGHT_GRAY_COLOR, new EmptyBorder(Theme.S, 0, 0, 0));
 	}
 
 	/**
@@ -4992,8 +4676,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		JPanel line = new JPanel(new BorderLayout(6, 0));
 		darker(line);
-		line.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
+		line.setBorder(rowBorder());
 		left(line);
 		JLabel kc = smallLabel(first, Color.WHITE);
 		kc.setPreferredSize(new Dimension(38, 14));
@@ -5014,8 +4697,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		JPanel line = new JPanel(new BorderLayout(6, 0));
 		darker(line);
-		line.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
+		line.setBorder(rowBorder());
 		left(line);
 		JLabel kc = smallLabel(first, Color.WHITE);
 		kc.setPreferredSize(new Dimension(38, 14));
@@ -5182,9 +4864,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private void renderTimes()
 	{
-		JPanel viewRow = new JPanel(new BorderLayout(4, 0));
-		clear(viewRow);
-		left(viewRow);
+		JPanel viewRow = bar(4);
 		JLabel viewLabel = new JLabel("Show:");
 		small(viewLabel);
 		gray(viewLabel);
@@ -5219,7 +4899,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				what = "Quickest first.";
 				break;
 		}
-		JLabel note = smallLabel("<html><body style='width: " + noteWidth(170) + "px'>" + what + "</body></html>", Theme.TEXT_MUTED);
+		JLabel note = smallLabel(Theme.wrap(what, Theme.TEXT_WIDTH), Theme.TEXT_MUTED);
 		left(note);
 		note.setBorder(new EmptyBorder(Theme.S, 0, 0, 0));
 		int hiddenBosses = bossesAboveYourSlayer();
@@ -5227,7 +4907,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			what += slayerLevel.getAsInt() >= 0 ? " Bosses above your Slayer level (" + slayerLevel.getAsInt() + ") are hidden."
 				: " Slayer bosses are hidden until On Rate knows your Slayer level (log in).";
-			note.setText("<html><body style='width: " + noteWidth(170) + "px'>" + what + "</body></html>");
+			note.setText(Theme.wrap(what, Theme.TEXT_WIDTH));
 		}
 		note.setToolTipText(new Tip("How to read this")
 			.row("yours", "Your own timed kills")
@@ -5249,10 +4929,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		for (ItemTime t : ItemTimes.compute(tracker,
 			KillTimes.bundled(), raidSettings.get(), this::canFight))
 		{
-			if (logPieces)
-			{
-				t = ItemTimes.asLogNeeds(tracker.getCatalog(), t);
-			}
+			t = ItemTimes.asLogNeeds(tracker.getCatalog(), t);
+		
 			boolean inView = timeView == TimeView.PETS ? t.isPet() : !t.isPet() && (timeView != TimeView.RAIDS || t.isRaid());
 			if (inView && !t.isHave())
 			{
@@ -5279,10 +4957,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private void addTimeNone(String text)
 	{
-		JLabel none = smallLabel("<html><body style='width: " + noteWidth(170) + "px'>" + text + "</body></html>", ColorScheme.LIGHT_GRAY_COLOR);
-		left(none);
-		none.setBorder(new EmptyBorder(Theme.M, 0, 0, 0));
-		rowsPanel.add(none);
+		addNote(Theme.wrap(text, Theme.TEXT_WIDTH), ColorScheme.LIGHT_GRAY_COLOR, new EmptyBorder(Theme.M, 0, 0, 0));
 	}
 
 	/** The Ladlor chart's items you are still missing something of, in chart order. */
@@ -5296,10 +4971,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			return;
 		}
 		ChartTimes.Total total = ChartTimes.total(chart);
-		JLabel all = smallLabel("<html><body style='width: " + noteWidth(170) + "px'>" + chart.size() + " items left, about <font color='#ffffff'>"
+		JLabel all = smallLabel(Theme.wrap(chart.size() + " items left, about <font color='#ffffff'>"
 			+ ItemTime.formatLong(total.getSeconds()) + "</font> for all of them"
-			+ (total.getWithoutTime() > 0 ? " (without the " + total.getWithoutTime() + " that have no time yet)" : "")
-			+ "</body></html>", Theme.TEXT_MUTED);
+			+ (total.getWithoutTime() > 0 ? " (without the " + total.getWithoutTime() + " that have no time yet)" : ""), Theme.TEXT_WIDTH), Theme.TEXT_MUTED);
 		left(all);
 		all.setToolTipText(new Tip("All of it")
 			.line("Drops at one boss come on the same kills, so this is less than the times below added up.", Theme.TEXT_MUTED)
@@ -5485,14 +5159,11 @@ public class ExpectedDropsPanel extends PluginPanel
 	private JPanel timeRowPanel(String iconItem, String name, String sub, String time, boolean estimated, double seconds,
 		String source, String tip, Runnable onClick, boolean leftOnly)
 	{
-		JPanel content = new JPanel(new BorderLayout(4, 0));
-		clear(content);
+		JPanel content = bar(4);
 		content.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
 		// the same sizes as the Items and Pets pages: their picture size and row font for the name, the rest small
 		content.add(itemIcon(iconItem, name, SMALL_ICON), BorderLayout.WEST);
-		JPanel names = new JPanel();
-		clear(names);
-		names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
+		JPanel names = stack();
 		JLabel item = rowLabel(name, Color.WHITE);
 		left(item);
 		JLabel detail = smallLabel(sub, Theme.TEXT_MUTED);
@@ -5500,9 +5171,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		names.add(item);
 		names.add(detail);
 		content.add(names, BorderLayout.CENTER);
-		JPanel right = new JPanel();
-		clear(right);
-		right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
+		JPanel right = stack();
 		JLabel timeLabel = boldLabel((estimated ? "~" : "") + time);
 		timeLabel.setForeground(estimated ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
 		timeLabel.setAlignmentX(RIGHT_ALIGNMENT);
@@ -5541,9 +5210,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		List<ItemHighlight> luckiest = topItems(account, TOP_LUCKIEST, Integer.MAX_VALUE);
 		if (driest.isEmpty() && luckiest.isEmpty())
 		{
-			JLabel none = smallLabel("Nothing dry or lucky yet.", ColorScheme.LIGHT_GRAY_COLOR);
-			left(none);
-			rowsPanel.add(none);
+			addNote("Nothing dry or lucky yet.", ColorScheme.LIGHT_GRAY_COLOR, null);
 			return;
 		}
 		JLabel key = smallLabel("got / expected: expected is an average", Theme.TEXT_MUTED);
@@ -5597,15 +5264,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		List<ItemHighlight> dry = petList(account, false);
 		if (have.isEmpty() && dry.isEmpty())
 		{
-			JLabel none = smallLabel("No pets at the bosses you've killed.", ColorScheme.LIGHT_GRAY_COLOR);
-			left(none);
-			rowsPanel.add(none);
+			addNote("No pets at the bosses you've killed.", ColorScheme.LIGHT_GRAY_COLOR, null);
 			return;
 		}
-		JLabel count = smallLabel(fmt("You have %d of the %d pets at your bosses", have.size(),
-			have.size() + dry.size()), ColorScheme.LIGHT_GRAY_COLOR);
-		left(count);
-		rowsPanel.add(count);
+		addNote(fmt("You have %d of the %d pets at your bosses", have.size(),
+			have.size() + dry.size()), ColorScheme.LIGHT_GRAY_COLOR, null);
 		addPetGroup(true, have, petsHaveAll, () -> petsHaveAll = !petsHaveAll, view);
 		addPetGroup(false, dry, petsDryAll, () -> petsDryAll = !petsDryAll, view);
 	}
@@ -5617,11 +5280,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			return;
 		}
-		int shown = all && cappedListNotes ? list.size() : Math.min(TOP_PETS_SHOWN, list.size());
+		int shown = all ? list.size() : Math.min(TOP_PETS_SHOWN, list.size());
 		String heading = have ? "LUCKIEST PETS YOU HAVE" : "DRIEST PETS YOU DON'T HAVE";
 		String help = have ? "Pets you have, luckiest first: the ones you got earliest compared with their drop rates"
 			: "The pets you'd most likely have by now, but don't";
-		if (cappedListNotes && list.size() > TOP_PETS_SHOWN)
+		if (list.size() > TOP_PETS_SHOWN)
 		{
 			dropListTitle(heading, shown, list.size(), TOP_PETS_SHOWN, toggle, help);
 		}
@@ -5741,11 +5404,10 @@ public class ExpectedDropsPanel extends PluginPanel
 			// the right-click hint only when at least one row below has the menu
 			anyMenu |= pool.isLogKnown() && offersSplitMenu(pool);
 		}
-		title.setToolTipText("<html><body style='width: " + Theme.TIP_WIDE + "px'>These drop from other bosses too, and the collection log has "
+		title.setToolTipText(Theme.wrap("These drop from other bosses too, and the collection log has "
 			+ "one total for all of them. So each is judged on all those bosses' kills together, and shows the same numbers on "
 			+ "every boss that drops it. Hover one to see which bosses."
-			+ (anyMenu ? "<br><br>Know where yours came from? Right-click it to move it to each boss separately." : "")
-			+ "</body></html>");
+			+ (anyMenu ? "<br><br>Know where yours came from? Right-click it to move it to each boss separately." : ""), Theme.TIP_WIDE));
 		rowsPanel.add(title);
 		String page = stats.getBoss().getClogPages().isEmpty() ? stats.getBoss().getName() : stats.getBoss().getClogPages().get(0);
 		boolean headerAdded = false;
@@ -5792,7 +5454,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			{
 				missingLines.add(fmt("%s also drops from %s. If you've killed %s, open %s log page%s so those kills count too.",
 					pool.getLabel(), joinAnd(missing), missing.size() == 1 ? "it" : "them",
-					missing.size() == 1 ? "its" : "their", missing.size() == 1 ? "" : "s"));
+					missing.size() == 1 ? "its" : "their", plural(missing.size())));
 			}
 		}
 		StringBuilder text = new StringBuilder();
@@ -5812,9 +5474,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (text.length() > 0)
 		{
 			gapS(rowsPanel);
-			JLabel line = smallLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>" + text + "</body></html>", ColorScheme.LIGHT_GRAY_COLOR);
-			left(line);
-			rowsPanel.add(line);
+			addNote(Theme.wrap(text.toString(), Theme.TEXT_WIDTH), ColorScheme.LIGHT_GRAY_COLOR, null);
 		}
 	}
 
@@ -5984,9 +5644,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		boolean theatre = "tob".equals(boss.getRaid());
 		String own = archive ? "share of the damage" : theatre ? "team size" : "points";
 		String later = archive ? "your own share of the damage" : theatre ? "the real team size" : "your own points";
-		lastHintTip = fmt("<html><body style='width: " + Theme.TIP_WIDE + "px'>%,d of your %,d raids have no %s On Rate could read "
+		lastHintTip = fmt(Theme.wrap("%,d of your %,d raids have no %s On Rate could read "
 			+ "(raids from before you installed it, for example), so they use the purple chance from your settings. "
-			+ "Raids from now on use %s.%s<br><br>%s</body></html>",
+			+ "Raids from now on use %s.%s<br><br>%s", Theme.TIP_WIDE),
 			fromSettings, stats.getKillCount(), own, later,
 			// Theatre of Blood has no points, so History has no average to show
 			theatre ? "" : " The average of your tracked raids is under History.", advice);
@@ -6353,7 +6013,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** True while a group boss has no verdict because nobody knows the player's older teams. */
 	private boolean teamsUnknown(String boss)
 	{
-		return asks && tracker.olderShare(boss) == null && tracker.olderTeamKills(boss) > 0;
+		return tracker.olderShare(boss) == null && tracker.olderTeamKills(boss) > 0;
 	}
 
 	private void renderBossItems(BossStats stats, String unit, ItemView view)
@@ -6416,12 +6076,6 @@ public class ExpectedDropsPanel extends PluginPanel
 				}
 				break;
 			default:
-				if (!viewButtons)
-				{
-					rowsPanel.add(itemsHeader("ITEMS", "bar = got · line = expected",
-						"The white line is how many you should have by now. A bar short of it is behind; past it is ahead. "
-							+ "Rare items have their line near the start."));
-				}
 				for (int i = 0; i < all.size(); i++)
 				{
 					if (i > 0)
@@ -6453,8 +6107,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		JPanel panel = new JPanel(new BorderLayout(4, 0));
 		darker(panel);
-		panel.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
+		panel.setBorder(rowBorder());
 		left(panel);
 		panel.add(smallLabel(r.getShownLabel(), Theme.TEXT_MUTED), BorderLayout.CENTER);
 		panel.add(smallLabel(bossName == null ? fmt("%,d got", r.getReceived()) : gotOfExpected(r), Theme.TEXT_MUTED),
@@ -6488,9 +6141,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			back.addActionListener(e ->
 			{
 				tracker.unsplitPool(splitKey);
-				save.run();
-				dropPendingNumbers();
-				refresh();
+				changed();
 			});
 			menu.add(back);
 			addPopup(c, menu);
@@ -6500,9 +6151,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		item.addActionListener(e ->
 		{
 			tracker.setLeftOut(bossName, r.getIconItem(), !leftOut);
-			save.run();
-			dropPendingNumbers();
-			refresh();
+			changed();
 		});
 		menu.add(item);
 		if (!leftOut && r.getReceived() > 0)
@@ -6569,9 +6218,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 		}
 		JPanel form = new JPanel(new GridLayout(0, 1, Theme.S, Theme.S));
-		form.add(new JLabel("<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>At which " + unit + " did you get your " + r.getLabel() + "?<br>"
+		form.add(new JLabel(Theme.wrap("At which " + unit + " did you get your " + r.getLabel() + "?<br>"
 			+ "It goes into History without a date. Your counts and expected don't change"
-			+ (hasParts ? "." : ", and your dry streak counts from it.") + "</body></html>"));
+			+ (hasParts ? "." : ", and your dry streak counts from it."), Theme.DIALOG_WIDTH)));
 		// a raid with one mode (The Fractured Archive) has nothing to choose
 		final JComboBox<String> partBox = hasParts && parts.size() > 1
 			? new JComboBox<>(parts.toArray(new String[0])) : null;
@@ -6591,9 +6240,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		JCheckBox first = new JCheckBox("This was my first one", false);
 		if (!only)
 		{
-			first.setToolTipText("<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>Its wait is counted from the start, so it can show under "
+			first.setToolTipText(Theme.wrap("Its wait is counted from the start, so it can show under "
 				+ "Single drops. For a later copy leave this off: its wait is the gap since the earlier one you added."
-				+ "</body></html>");
+				+ "", Theme.DIALOG_WIDTH));
 			form.add(first);
 		}
 		// a refusal the player can fix by changing the number asks again with their entries kept; the rest end the dialog
@@ -6631,8 +6280,8 @@ public class ExpectedDropsPanel extends PluginPanel
 				String why = tracker.pastDropNotRankedReason(bossName, r.getIconItem(), kc, part);
 				if (why != null)
 				{
-					JOptionPane.showMessageDialog(this, "<html><body style='width: " + Theme.TIP_WIDE + "px'>Added to History. It isn't in Luckiest drops "
-						+ "or Longest waits: " + why + "</body></html>", "I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
+					JOptionPane.showMessageDialog(this, Theme.wrap("Added to History. It isn't in Luckiest drops "
+						+ "or Longest waits: " + why, Theme.TIP_WIDE), "I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
 				}
 				break;
 			}
@@ -6657,7 +6306,7 @@ public class ExpectedDropsPanel extends PluginPanel
 					message = "Couldn't add it.";
 					break;
 			}
-			JOptionPane.showMessageDialog(this, "<html><body style='width: " + Theme.TIP_WIDE + "px'>" + message + "</body></html>",
+			JOptionPane.showMessageDialog(this, Theme.wrap(message, Theme.TIP_WIDE),
 				"I got this at " + unit, JOptionPane.INFORMATION_MESSAGE);
 			if (!result.isRetryable())
 			{
@@ -6750,9 +6399,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			form.add(spinner);
 		}
 		JPanel content = new JPanel(new BorderLayout(0, Theme.M));
-		content.add(new JLabel("<html><body style='width: " + Theme.DIALOG_WIDTH + "px'>Your collection log has " + older + " " + pool.getLabel()
+		content.add(new JLabel(Theme.wrap("Your collection log has " + older + " " + pool.getLabel()
 			+ " copies On Rate didn't see drop. Where did they come from? They need to add up to " + older
-			+ ".</body></html>"), BorderLayout.NORTH);
+			+ ".", Theme.DIALOG_WIDTH)), BorderLayout.NORTH);
 		content.add(form, BorderLayout.CENTER);
 		while (true)
 		{
@@ -6781,9 +6430,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		boolean done = tracker.splitPool(pool.getKey(), older);
 		if (done)
 		{
-			save.run();
-			dropPendingNumbers();
-			refresh();
+			changed();
 		}
 		return done;
 	}
@@ -6905,32 +6552,14 @@ public class ExpectedDropsPanel extends PluginPanel
 			// the Pets slider belongs to the Bosses list's "Closest to green log" sort
 			hide(petsSwitch);
 		}
-		accountViewChip.setVisible(viewButtons);
-		accountViewChip.setCompact(true);
-		sortEnd.setVisible(petsSwitch.isVisible() || accountViewChip.isVisible());
-	}
 
-	/** The title over the item list ("ITEMS") with a key on the right: the layout without the View button. */
-	private JPanel itemsHeader(String title, String key, String keyTip)
-	{
-		JPanel panel = new JPanel(new BorderLayout(6, 0));
-		clear(panel);
-		left(panel);
-		panel.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
-		panel.add(smallLabel(title, Theme.TEXT_MUTED), BorderLayout.WEST);
-		JLabel right = smallLabel(key, Theme.TEXT_MUTED);
-		right.setToolTipText(new Tip(null).line(keyTip).small());
-		panel.add(right, BorderLayout.EAST);
-		maxHeight(panel, 16);
-		return panel;
+		sortEnd.setVisible(petsSwitch.isVisible() || accountViewChip.isVisible());
 	}
 
 	/** A small grey section title with a key on the right ("ITEMS · white line = expected"). */
 	private JPanel sectionHeader(String title, String key, String tip)
 	{
-		JPanel panel = new JPanel(new BorderLayout(6, 0));
-		clear(panel);
-		left(panel);
+		JPanel panel = bar(6);
 		panel.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
 		panel.add(smallLabel(title, Theme.TEXT_MUTED), BorderLayout.WEST);
 		JLabel right = smallLabel(key, Theme.TEXT_MUTED);
@@ -7248,8 +6877,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		panel.setBorder(new EmptyBorder(Theme.HAIR, Theme.S, quiet ? Theme.HAIR : Theme.S, Theme.S));
 		left(panel);
 
-		JPanel line = new JPanel(new BorderLayout(4, 0));
-		clear(line);
+		JPanel line = bar(4);
 		JLabel name;
 		if (r.isAny())
 		{
@@ -7323,8 +6951,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		double luck = r.getLuck();
 		JPanel body = new JPanel(new BorderLayout(0, Theme.HAIR));
 		clear(body);
-		JPanel line = new JPanel(new BorderLayout(Theme.S, 0));
-		clear(line);
+		JPanel line = bar(Theme.S);
 		JLabel luckName = rowLabel(r.getShownLabel(), Theme.TEXT);
 		line.add(luckName, BorderLayout.CENTER);
 		String text = right != null ? right : Double.isNaN(luck) ? "-" : Verdict.labelOf(luck);
@@ -7351,8 +6978,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			JLabel figureLabel = smallLabel(figure, r.getReceived() > 0 ? Theme.TEXT : Theme.TEXT_MUTED);
 			right(figureLabel);
 			figureLabel.setPreferredSize(new Dimension(FIGURE_WIDTH, strip.getPreferredSize().height));
-			JPanel under = new JPanel(new BorderLayout(Theme.S, 0));
-			clear(under);
+			JPanel under = bar(Theme.S);
 			under.add(strip, BorderLayout.CENTER);
 			under.add(figureLabel, BorderLayout.EAST);
 			body.add(under, BorderLayout.SOUTH);
@@ -7393,10 +7019,6 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private String rowName(JLabel label, String name, int taken)
 	{
-		if (!wrapNames)
-		{
-			return name;
-		}
 		return VerdictTile.wrapIfLong(name, label.getFontMetrics(label.getFont()), ROW_WIDTH - taken, NAME_LINES);
 	}
 
@@ -7417,13 +7039,11 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private JPanel compactHeader(String first)
 	{
-		JPanel panel = new JPanel(new BorderLayout());
-		clear(panel);
+		JPanel panel = bar(0);
 		panel.setBorder(new EmptyBorder(0, Theme.S, Theme.HAIR, Theme.S));
 		left(panel);
 		panel.add(smallLabel(first, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.WEST);
-		JPanel right = new JPanel(new BorderLayout(6, 0));
-		clear(right);
+		JPanel right = bar(6);
 		right.add(smallLabel("Got / Exp", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		JLabel luck = smallLabel("Luck", ColorScheme.LIGHT_GRAY_COLOR);
 		center(luck);
@@ -7441,8 +7061,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		JPanel panel = new JPanel(new BorderLayout(4, 0));
 		darker(panel);
-		panel.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.DARK_GRAY_COLOR), new EmptyBorder(Theme.HAIR, Theme.S, Theme.HAIR, Theme.S)));
+		panel.setBorder(rowBorder());
 		left(panel);
 		if (r.isAny())
 		{
@@ -7453,15 +7072,14 @@ public class ExpectedDropsPanel extends PluginPanel
 			panel.add(itemIcon(r.getIconItem(), r.getLabel(), 20), BorderLayout.WEST);
 			panel.add(smallLabel(r.getShownLabel(), Texts.isQuiet(r) ? Theme.TEXT_MUTED : Color.WHITE), BorderLayout.CENTER);
 		}
-		JPanel right = new JPanel(new BorderLayout(6, 0));
-		clear(right);
+		JPanel right = bar(6);
 		boolean have = r.isComplete();
 		right.add(smallLabel(have ? Texts.haveText(r) : gotOfExpected(r),
 			Texts.isQuiet(r) ? Theme.TEXT_MUTED : Color.WHITE), BorderLayout.CENTER);
 		double luck = r.getLuck();
 		String chip = Double.isNaN(luck) ? "-" : pct(luck);
 		// the card look: the tinted pill (white on the solid yellow or green chip is hard to read)
-		right.add(boxes ? new LuckPill(chip, luckColor(luck), 46) : new Chip(chip, luckColor(luck)), BorderLayout.EAST);
+		right.add(new LuckPill(chip, luckColor(luck), 46), BorderLayout.EAST);
 		panel.add(right, BorderLayout.EAST);
 		maxHeight(panel, 22);
 		setTip(panel, tip, onClick);
@@ -7476,12 +7094,8 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	private JPanel stripRow(String item, String label, boolean any, double luck, String tip, Runnable onClick, boolean quiet)
 	{
-		JPanel panel = new JPanel(new BorderLayout(4, 0));
-		darker(panel);
-		panel.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
-		left(panel);
-		JPanel left = new JPanel(new BorderLayout(4, 0));
-		clear(left);
+		JPanel panel = darkRow(4);
+		JPanel left = bar(4);
 		if (!any)
 		{
 			left.add(itemIcon(item, label, 20), BorderLayout.WEST);
@@ -7573,22 +7187,18 @@ public class ExpectedDropsPanel extends PluginPanel
 		JPanel cell = new JPanel(new BorderLayout(0, 1));
 		clear(cell);
 		cell.add(ring, BorderLayout.CENTER);
-		JPanel labels = new JPanel();
-		labels.setLayout(new BoxLayout(labels, BoxLayout.Y_AXIS));
-		clear(labels);
+		JPanel labels = stack();
 		// a long name wraps to a second line instead of being cut off
 		JLabel n = smallLabel("<html><div style='text-align: center; width: " + RING_NAME_WIDTH + "px'>" + html(name.replace("&", "&amp;")) + "</div></html>",
 			quiet ? Theme.TEXT_MUTED : Color.WHITE);
-		if (wrapNames)
-		{
-			// two lines at most, the second ending in "..." (the full name is in the tooltip); the breaks are made
-			// here from the font, because a CSS width in an HTML label is not in pixels
-			String shown = VerdictTile.wrapIfLong(name, n.getFontMetrics(n.getFont()), RING_NAME_WIDTH, 2);
-			n.setText(shown.startsWith("<html>")
-				? shown.replace("<html>", "<html><div style='text-align: center'>").replace("</html>", "</div></html>")
-				: shown);
-			center(n);
-		}
+		// two lines at most, the second ending in "..." (the full name is in the tooltip); the breaks are made
+		// here from the font, because a CSS width in an HTML label is not in pixels
+		String shown = VerdictTile.wrapIfLong(name, n.getFontMetrics(n.getFont()), RING_NAME_WIDTH, 2);
+		n.setText(shown.startsWith("<html>")
+			? shown.replace("<html>", "<html><div style='text-align: center'>").replace("</html>", "</div></html>")
+			: shown);
+		center(n);
+	
 		n.setAlignmentX(CENTER_ALIGNMENT);
 		// room for two lines in every cell, so the rings stay the same size and line up
 		n.setVerticalAlignment(SwingConstants.TOP);
@@ -7680,8 +7290,8 @@ public class ExpectedDropsPanel extends PluginPanel
 			return;
 		}
 		// the card look: the trip shows a verdict, so it gets the tiles' coloured top edge
-		boolean tripEarlyNow = tripEarly && !Double.isNaN(trip.getLuck()) && Verdict.tripTooEarly(trip.getExpected());
-		Color tripEdge = boxes && !tripEarlyNow && !Double.isNaN(trip.getLuck()) ? luckColor(trip.getLuck()).brighter() : null;
+		boolean tripEarlyNow = !Double.isNaN(trip.getLuck()) && Verdict.tripTooEarly(trip.getExpected());
+		Color tripEdge = !tripEarlyNow && !Double.isNaN(trip.getLuck()) ? luckColor(trip.getLuck()).brighter() : null;
 		// a rounded card, like the verdict tiles
 		JPanel card = new JPanel()
 		{
@@ -7712,9 +7322,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		BossDefinition tripBoss = tracker.getCatalog().byName(bossName);
 		String units = tripBoss == null ? "kills" : Tracker.unit(tripBoss);
 		long minutes = Math.max(0, (trip.getLastMillis() - trip.getStartMillis()) / 60_000);
-		JPanel head = new JPanel(new BorderLayout());
-		clear(head);
-		left(head);
+		JPanel head = bar(0);
 		head.add(smallLabel("THIS TRIP", Theme.TEXT_MUTED), BorderLayout.WEST);
 		head.add(smallLabel(minutes >= 60 ? fmt("%dh %02dm", minutes / 60, minutes % 60) : minutes + " min",
 			ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
@@ -7750,14 +7358,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		left(why);
 		card.add(why);
 		gapS(card);
-		if (tripBar)
-		{
-			double[] shares = trip.getShares();
-			double fill = Double.isNaN(luck) || tripEarlyNow ? 0
-				: shares == null ? 0 : Math.min(1.0, trip.getReceived() <= 0 ? 0 : shares[0]);
-			card.add(progressBar(fill, Double.isNaN(luck) || tripEarlyNow ? Theme.QUIET_MARK : luckColor(luck)));
-			gapS(card);
-		}
 
 		double perHour = trip.getKillsPerHour();
 		String capUnits = Character.toUpperCase(units.charAt(0)) + units.substring(1);
@@ -7765,22 +7365,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		String killsValue = Double.isNaN(perHour) ? fmt("%,d", trip.getKills())
 			: fmt("%,d \u00b7 %.0f/h", trip.getKills(), perHour);
 		String uniquesValue = trip.getReceived() + " / " + formatExpected(trip.getExpected());
-		if (boxes)
-		{
-			// the card look: plain label / value lines, like "Unique value" under them
-			card.add(cardRow(killsLabel, killsValue, Color.WHITE, null));
-			card.add(cardRow("Uniques / expected", uniquesValue, Color.WHITE, null));
-		}
-		else
-		{
-			JPanel tiles = new JPanel(new GridLayout(1, 2, 4, 0));
-			clear(tiles);
-			left(tiles);
-			tiles.add(tile(killsLabel, killsValue));
-			tiles.add(tile("Uniques / expected", uniquesValue));
-			card.add(tiles);
-			gapS(card);
-		}
+		// the card look: plain label / value lines, like "Unique value" under them
+		card.add(cardRow(killsLabel, killsValue, Color.WHITE, null));
+		card.add(cardRow("Uniques / expected", uniquesValue, Color.WHITE, null));
 
 		if (!trip.getDrops().isEmpty())
 		{
@@ -7795,16 +7382,16 @@ public class ExpectedDropsPanel extends PluginPanel
 				parts.add(e.getValue() > 1 ? e.getKey() + " \u00d7" + e.getValue() : e.getKey());
 			}
 			// a long list wraps under itself, right-aligned like the other values
-			card.add(cardRow("Drops", "<html><body style='width: " + (Theme.TEXT_WIDTH - 50) + "px'><div align='right'>"
-				+ html(String.join(", ", parts)) + "</div></body></html>", Color.WHITE, null));
+			card.add(cardRow("Drops", Theme.wrap("<div align='right'>"
+				+ html(String.join(", ", parts)) + "</div>", Theme.TEXT_WIDTH - 50), Color.WHITE, null));
 		}
 		// the shared items it also drops, counted in the totals above
 		if (!trip.getSharedNames().isEmpty())
 		{
 			card.add(cardRow("Shared items", fmt("%d got \u00b7 %s expected", trip.getSharedReceived(),
 				formatExpected(trip.getSharedExpected())), Color.WHITE,
-				"<html><body style='width: " + Theme.TIP_WIDE + "px'>Items other bosses drop too (" + html(String.join(", ", trip.getSharedNames()))
-				+ "). They can drop here, so the trip counts them.</body></html>"));
+				Theme.wrap("Items other bosses drop too (" + html(String.join(", ", trip.getSharedNames()))
+				+ "). They can drop here, so the trip counts them.", Theme.TIP_WIDE)));
 		}
 
 		// value per hour: only once there are enough kills for it to mean something
@@ -7814,9 +7401,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (!Double.isNaN(perHour)
 			&& (perKill > 0 || !Double.isNaN(tripValue) && uniqueValuePerKill(bossName) > 0))
 		{
-			String worthTip = fmt("<html><body style='width: " + Theme.TIP_WIDE + "px'>About %s per %s at this trip's speed. "
+			String worthTip = fmt(Theme.wrap("About %s per %s at this trip's speed. "
 				+ "Only uniques count (not bones, hides or other loot), so this isn't your full GP per hour. "
-				+ "Pets and most jars count as 0 GP.%s</body></html>",
+				+ "Pets and most jars count as 0 GP.%s", Theme.TIP_WIDE),
 				Rates.gp(perKill), units.substring(0, units.length() - 1), mainValueNote(bossName));
 			card.add(cardRow("Unique value", fmt("~%s/h expected", Rates.gp(perKill * perHour)),
 				Color.WHITE, worthTip));
@@ -7828,9 +7415,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		String tripUnit = Tracker.units(tripBoss, 1);
 		String idle = Texts.tripIdle(idleMinutes, limitMinutes, tripUnit);
 		gapS(card);
-		JPanel foot = new JPanel(new BorderLayout());
-		clear(foot);
-		left(foot);
+		JPanel foot = bar(0);
 		foot.add(smallLabel(idle, Theme.TEXT_MUTED), BorderLayout.WEST);
 		JButton reset = new JButton("New trip");
 		small(reset);
@@ -7851,30 +7436,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		gapM(rowsPanel);
 	}
 
-	/** A thin bar filled to {@code fraction} (0 to 1), for the trip card. */
-	private static JPanel progressBar(double fraction, Color color)
-	{
-		JPanel bar = new JPanel()
-		{
-			@Override
-			protected void paintComponent(Graphics g)
-			{
-				super.paintComponent(g);
-				g.setColor(color);
-				g.fillRect(0, 0, (int) Math.round(getWidth() * Math.max(0, Math.min(1, fraction))), getHeight());
-			}
-		};
-		bar.setBackground(Theme.TRACK);
-		bar.setPreferredSize(new Dimension(10, 6));
-		maxHeight(bar, 6);
-		left(bar);
-		return bar;
-	}
-
 	/** The account overview's "Last unique 12 days ago: Vorkath's head." line, from History. */
 	private void showLastUnique()
 	{
-		lastUniqueText = null;
 		Tracker.LastUnique last = tracker.lastUnique();
 		if (last == null)
 		{
@@ -7895,7 +7459,6 @@ public class ExpectedDropsPanel extends PluginPanel
 			text = "No unique since " + Instant.ofEpochMilli(last.historyStart).atZone(zone).toLocalDate()
 				.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) + ".";
 		}
-		lastUniqueText = text;
 		lastUniqueLabel.setText(Theme.wrap(html(text), Theme.TEXT_WIDTH));
 		lastUniqueLabel.setToolTipText("From History: the drops On Rate saw since you installed it. Items you left out don't count.");
 		lastUniqueLabel.setVisible(true);
@@ -7953,9 +7516,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	 */
 	private static JPanel cardRow(String label, String value, Color valueColor, String tip)
 	{
-		JPanel row = new JPanel(new BorderLayout(Theme.M, 0));
-		clear(row);
-		left(row);
+		JPanel row = bar(Theme.M);
 		row.setBorder(BorderFactory.createCompoundBorder(
 			BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.DIVIDER), new EmptyBorder(Theme.HAIR, 0, Theme.HAIR, 0)));
 		JLabel name = smallLabel(label, Theme.TEXT_MUTED);
@@ -7971,22 +7532,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		fullWidth(row);
 		return Card.row(row);
-	}
-
-	private static JPanel tile(String title, String value)
-	{
-		JPanel t = new JPanel(new BorderLayout());
-		t.setBackground(Theme.SURFACE_RAISED);
-		t.setBorder(new EmptyBorder(Theme.HAIR, Theme.HAIR, Theme.S, Theme.HAIR));
-		JLabel a = smallLabel(title, ColorScheme.LIGHT_GRAY_COLOR);
-		center(a);
-		JLabel b = new JLabel(value);
-		bold(b);
-		b.setForeground(Color.WHITE);
-		center(b);
-		t.add(a, BorderLayout.NORTH);
-		t.add(b, BorderLayout.CENTER);
-		return t;
 	}
 
 	/** Header (see {@link Texts#setupHeader}) plus, when expanded, the pages still to open. */
@@ -8038,9 +7583,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		{
 			statusColor = ColorScheme.LIGHT_GRAY_COLOR;
 		}
-		if (setupWording)
-		{
-			status = Texts.setupHeader((int) killed, done, checklist.size());
+		status = Texts.setupHeader((int) killed, done, checklist.size());
 			if (status == null)
 			{
 				// something is missing, so the counts cannot be zero; never show "null"
@@ -8049,31 +7592,18 @@ public class ExpectedDropsPanel extends PluginPanel
 				hide(setupList);
 				return;
 			}
-		}
-		else if (killed > 0)
-		{
-			status = fmt("Load %d boss%s you killed", killed, killed == 1 ? "" : "es");
-		}
-		else if (done == 0)
-		{
-			status = "Load your bosses from the log";
-		}
-		else
-		{
-			status = fmt("Collection log: %d page%s loaded", done, done == 1 ? "" : "s");
-		}
 		setupHeader.setText((setupExpanded ? "\u25be " : "\u25b8 ") + status + (setupExpanded ? "" : " (show)"));
 		setupHeader.setForeground(statusColor);
-		setupHeader.setToolTipText("<html><body style='width: " + Theme.TIP_WIDE + "px'>" + (setupWording ? "Opening a page loads" : "Loads")
-			+ " your kill count and past drops. You don't need all " + checklist.size() + ".</body></html>");
+		setupHeader.setToolTipText(Theme.wrap(("Opening a page loads")
+			+ " your kill count and past drops. You don't need all " + checklist.size() + ".", Theme.TIP_WIDE));
 		hand(setupHeader);
 		setupList.setVisible(setupExpanded);
 		if (!setupExpanded)
 		{
 			return;
 		}
-		JLabel intro = new JLabel("<html><body style='width: " + Theme.TEXT_WIDTH + "px'>Open these in your collection log. "
-			+ "Only the bosses you do matter.</body></html>");
+		JLabel intro = new JLabel(Theme.wrap("Open these in your collection log. "
+			+ "Only the bosses you do matter.", Theme.TEXT_WIDTH));
 		small(intro);
 		muted(intro);
 		setupList.add(intro);
@@ -8111,26 +7641,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			: "Open this page in your collection log";
 		label.setToolTipText("<html>" + where + "<br>Loads: " + String.join(", ", status.getBosses())
 			+ "<br>Click to show it here</html>");
-		label.addMouseListener(new MouseAdapter()
-		{
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
-				showBoss(status.getBosses().get(0));
-			}
-
-			@Override
-			public void mouseEntered(MouseEvent e)
-			{
-				label.setForeground(Color.WHITE);
-			}
-
-			@Override
-			public void mouseExited(MouseEvent e)
-			{
-				gray(label);
-			}
-		});
+		link(label, () -> showBoss(status.getBosses().get(0)), ColorScheme.LIGHT_GRAY_COLOR, Color.WHITE);
 		return label;
 	}
 
@@ -8152,7 +7663,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/**
 	 * @param total the first row: the boss's Any unique, or the account's total. On the Expected tab it says how many
 	 *              you should have by now in words, without the "progress to the next one" bar, which on a total
-	 *              read as a chance and showed the count rounded down (see {@link #totalBarText}).
+	 *              read as a chance and showed the count rounded down.
 	 */
 	private JPanel buildRow(RowStats row, String tip, Runnable onClick, boolean total)
 	{
@@ -8195,7 +7706,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		String name = onClick != null ? row.getShownLabel() : null;
 		int number;
 		boolean blankNumber = false;
-		if (tab == Tab.EXPECTED && total && totalBarText)
+		if (tab == Tab.EXPECTED && total)
 		{
 			// the total in words: "6.85 expected by now", no bar and no rounded-down count beside it
 			number = 0;
@@ -8583,9 +8094,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (row.getFastest() != null)
 		{
 			tip.note(row.getFastest().equals(row.getLongest())
-				? fmt("Since On Rate: one drop took %,d %s.", row.getFastest(), unit + (row.getFastest() == 1 ? "" : "s"))
+				? fmt("Since On Rate: one drop took %,d %s.", row.getFastest(), unit + plural(row.getFastest()))
 				: fmt("Since On Rate: fastest drop after %,d %s, longest after %,d.", row.getFastest(),
-					unit + (row.getFastest() == 1 ? "" : "s"), row.getLongest()));
+					unit + plural(row.getFastest()), row.getLongest()));
 		}
 		boolean ownDrop = drop != null && stats.getBoss().getDrops().contains(drop);
 		if (ownDrop && drop.getAlsoFrom() != null)
@@ -8715,7 +8226,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	private Border tabBorder(boolean selected)
 	{
 		// the card look: no grey underline under the tab that isn't selected, as on the account tabs
-		Color unselected = boxes ? ColorScheme.DARK_GRAY_COLOR : ColorScheme.MEDIUM_GRAY_COLOR;
+		Color unselected = ColorScheme.DARK_GRAY_COLOR;
 		return BorderFactory.createCompoundBorder(
 			BorderFactory.createMatteBorder(0, 0, 2, 0, selected ? Theme.ACCENT : unselected),
 			new EmptyBorder(Theme.S, 0, Theme.HAIR, 0));
@@ -8735,9 +8246,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (answer == 0)
 		{
 			tracker.reset(bossName);
-			save.run();
-			dropPendingNumbers();
-			refresh();
+			changed();
 		}
 	}
 
@@ -8782,7 +8291,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			super.paintComponent(g);
 			if (getText().isEmpty())
 			{
-				g.setColor(Palette.readableText ? Theme.TEXT_MUTED : ColorScheme.MEDIUM_GRAY_COLOR.brighter());
+				g.setColor(Theme.TEXT_MUTED);
 				g.setFont(getFont());
 				Insets in = getInsets();
 				g.drawString(hint, in.left + 2, (getHeight() + g.getFontMetrics().getAscent()) / 2 - 2);

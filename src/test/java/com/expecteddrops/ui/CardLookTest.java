@@ -140,15 +140,6 @@ public class CardLookTest
 		assertEquals(Theme.S, grid.getInsets().left);
 	}
 
-	@Test
-	public void turnedOffACardIsAPlainOpaquePanel()
-	{
-		Card card = new Card();
-		assertFalse(card.isOpaque());
-		card.setBoxed(false);
-		assertTrue(card.isOpaque());
-		assertFalse(card.isBoxed());
-	}
 
 	@Test
 	public void aPillCanHaveAFixedWidthForAColumn()

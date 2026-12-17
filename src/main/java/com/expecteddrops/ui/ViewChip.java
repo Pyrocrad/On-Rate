@@ -33,7 +33,6 @@ final class ViewChip extends JPanel
 
 	private final Consumer<ItemView> onPick;
 	private ItemView view = ItemView.TARGET_BARS;
-	private boolean compact;
 	private boolean hover;
 
 	ViewChip(Consumer<ItemView> onPick)
@@ -80,16 +79,6 @@ final class ViewChip extends JPanel
 		}
 	}
 
-	/** Icon and arrow only, for a row that is short of width (the name stays in the tooltip). */
-	void setCompact(boolean compact)
-	{
-		if (compact != this.compact)
-		{
-			this.compact = compact;
-			update();
-		}
-	}
-
 	private void update()
 	{
 		setToolTipText("View: " + view.shortName());
@@ -107,12 +96,7 @@ final class ViewChip extends JPanel
 
 	private int width()
 	{
-		FontMetrics fm = getFontMetrics(getFont());
 		int w = PAD + ICON + GAP + ChevronIcon.WIDTH + PAD;
-		if (!compact)
-		{
-			w += fm.stringWidth("View") + GAP + fm.stringWidth(view.shortName()) + GAP;
-		}
 		return w + 2;
 	}
 
@@ -149,20 +133,8 @@ final class ViewChip extends JPanel
 		FontMetrics fm = g.getFontMetrics();
 		int baseline = (h - fm.getHeight()) / 2 + fm.getAscent();
 		int x = PAD + 1;
-		if (!compact)
-		{
-			g.setColor(Theme.TEXT_MUTED);
-			g.drawString("View", x, baseline);
-			x += fm.stringWidth("View") + GAP;
-		}
 		new ViewIcon(view, Theme.TEXT_MUTED).paintIcon(this, g, x, (h - ICON) / 2);
 		x += ICON + GAP;
-		if (!compact)
-		{
-			g.setColor(Theme.TEXT);
-			g.drawString(view.shortName(), x, baseline);
-			x += fm.stringWidth(view.shortName()) + GAP;
-		}
 		new ChevronIcon().paintIcon(this, g, x, (h - ChevronIcon.HEIGHT) / 2);
 		g.dispose();
 	}

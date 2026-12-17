@@ -78,6 +78,8 @@ Nothing was removed. The original's own UI and plugin tests (96 UI tests, plus `
 
 ## 6. UI regression
 
+*Since 1.15 this test is gone: the old drawing paths it switched on to match the original were removed to make room under the Plugin Hub's size limit, so the two panels no longer draw alike. 1.15 was checked against 1.14 picture by picture instead (70 pages, all identical before Items collected was added). The text below is the record of the integration.*
+
 `PanelPixelParityTest` builds the original panel (on the original engine) and the integrated panel from the same simulated player and compares the pictures pixel by pixel: **380 pages, 61.9 million pixels, all identical**. Covered: account Bosses / Items (driest, luckiest, pets, single drops, time) / Recent, the four Time lists, every played boss page with History open, in all five item views, with GP value off, the luck graph open and colour-blind colours on. Side-by-side samples are in `docs/integration/` (left original, right integrated).
 
 Negative control: changing one colour channel by one unit (45 to 46) in the integrated UI fails the test on the first page.

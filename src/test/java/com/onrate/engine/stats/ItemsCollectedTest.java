@@ -1,0 +1,62 @@
+package com.onrate.engine.stats;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.junit.Test;
+
+/** Items collected: different items you have against the average player, and the kills for all of them. */
+public class ItemsCollectedTest
+{
+	private static RowStats item(double rate, double expected, int received)
+	{
+		return new RowStats("item", "item", rate, expected, received, false);
+	}
+
+	@Test
+	public void eachItemCountsOnceByItsChanceSoFar()
+	{
+		RowStats d = RowStats.collected(Arrays.asList(item(0.01, 1.0, 3), item(0.005, 0.5, 0)));
+		assertEquals(1, d.getReceived());
+		assertEquals(2, (int) d.getRate());
+		assertEquals(2 - Math.exp(-1) - Math.exp(-0.5), d.getExpected(), 1e-9);
+	}
+
+	@Test
+	public void killsForAllMatchesTheExactFormula()
+	{
+		// Zulrah's 7 items; the exact answer comes from adding 1 / (sum of rates) over every group of items,
+		// plus for odd-sized groups and minus for even ones
+		double[] rates = {1 / 512.0, 1 / 512.0, 1 / 512.0, 1 / 6553.6, 1 / 6553.6, 1 / 3000.0, 1 / 4000.0};
+		List<RowStats> items = new ArrayList<>();
+		for (double rate : rates)
+		{
+			items.add(item(rate, 0, 0));
+		}
+		double exact = 0;
+		for (int mask = 1; mask < 1 << rates.length; mask++)
+		{
+			double sum = 0;
+			for (int i = 0; i < rates.length; i++)
+			{
+				sum += (mask >> i & 1) == 1 ? rates[i] : 0;
+			}
+			exact += (Integer.bitCount(mask) % 2 == 1 ? 1 : -1) / sum;
+		}
+		assertEquals(10_993.7, exact, 0.1);
+		assertEquals(exact, RowStats.killsForAll(items), 1);
+		// one item: its plain average
+		assertEquals(512, RowStats.killsForAll(Collections.singletonList(item(1 / 512.0, 0, 0))), 0.1);
+	}
+
+	@Test
+	public void noAnswerWithoutRates()
+	{
+		assertTrue(Double.isNaN(RowStats.killsForAll(Collections.emptyList())));
+		assertTrue(Double.isNaN(RowStats.killsForAll(Arrays.asList(item(0.01, 0, 0), item(0, 0, 0)))));
+	}
+}

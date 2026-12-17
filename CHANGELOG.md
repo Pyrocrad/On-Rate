@@ -4,6 +4,9 @@ Updates come through the Plugin Hub. Each heading is the date of that update; **
 
 **Next update**
 
+*Added*
+- **Items collected:** a line under the verdict tiles, on the account overview and on boss pages with 3 items or more: how many different items you have at least one of, against the average player at your kill count, coloured by your luck (for example "4 of 7, avg 4.05"). Extra copies don't count. On a boss page, items other bosses drop too (onyx, visage) are not counted; on the account they count once, when On Rate knows every kill count. Hover it for the split and, on a boss page, the kills the average player needs for every item counted there ("All 7, on average: 10,994 kills", what TempleOSRS calls EKC; it can differ from theirs because left-out and shared items aren't in it).
+
 *Removed*
 - **One-time cards:** the *New in On Rate* notice about the Time page and the one-time offer to turn on the in-game overlay are gone.
 - **In-game overlay:** removed, with its setting.
@@ -45,6 +48,7 @@ Updates come through the Plugin Hub. Each heading is the date of that update; **
 - **Safer saving:** your progress is always saved to the account it belongs to, even when you switch accounts mid-save. Damaged saved data no longer loses everything: the readable parts load and the damaged parts are left out.
 - **Safer stopping:** game events that arrive while On Rate is being turned off no longer cause errors. Turning it off also puts RuneLite's tooltip timing back and leaves nothing of the panel behind.
 - **Smoother during kills and raids:** working out the GP value no longer holds up the game right after a kill, a raid page works out its raid sections once instead of once per item, Yama's Oathplate figures are worked out once instead of at every redraw, and counting your team no longer does needless work every game tick.
+- **Smaller code:** old drawing paths that only a comparison test still used are removed, and repeated panel code shares small helpers. Nothing you see changes (checked picture by picture).
 - **Tidier raid History:** the "Average purple chance" heading now sits inside the same card as the part rows below it, instead of floating above it.
 
 *Fixes*

@@ -30,8 +30,9 @@ public class NoteWidthTest
 	public void notesUseTheTextWidthForPlayers() throws Exception
 	{
 		String source = source();
-		assertTrue(source.contains("private boolean fixedNoteWidths = true;"));
-		assertTrue(source.contains("return fixedNoteWidths ? Theme.TEXT_WIDTH : legacyPx;"));
+		// the old fixed widths (noteWidth) are gone: notes wrap at the panel's text width
+		assertFalse(source.contains("noteWidth("));
+		assertTrue(source.contains("Theme.TEXT_WIDTH"));
 		assertTrue(Theme.TEXT_WIDTH < 170);
 	}
 }

@@ -105,14 +105,4 @@ public class RecentTabTest
 		assertTrue(all(panel), all(panel).contains("No finished trips yet."));
 	}
 
-	@Test
-	public void theOldPlainTabIsStillThereForTheParityComparison() throws Exception
-	{
-		ExpectedDropsPanel panel = panel();
-		set(panel, "recentTabs", false);
-		panel.refresh();
-		String text = all(panel);
-		assertFalse(text, text.contains("By boss"));
-		assertTrue(text, text.contains("LATEST UNIQUES"));
-	}
 }

@@ -221,6 +221,60 @@ public class RowStats
 		return copy;
 	}
 
+	/**
+	 * Items collected: how many of these items you have at least one of, against the average player at
+	 * your kill count (each item counts once, by its chance so far). The rate holds the number of items.
+	 */
+	public static RowStats collected(List<RowStats> items)
+	{
+		Parts parts = new Parts();
+		int have = 0;
+		for (RowStats r : items)
+		{
+			have += r.getReceived() > 0 ? 1 : 0;
+			if (r.getChanceAtLeastOne() >= 1)
+			{
+				parts.addSure(1);
+			}
+			else
+			{
+				parts.addCapped(r.getUncappedExpected(), 1);
+			}
+		}
+		return new RowStats("Items collected", null, items.size(), parts.expected(), have, true).withParts(parts);
+	}
+
+	/**
+	 * The average kills to have every one of these items (what TempleOSRS calls EKC): the area under
+	 * "not all of them yet", 1 - product of (1 - e^(-rate * kills)), summed in small steps. NaN when an
+	 * item has no rate, or there are none.
+	 */
+	public static double killsForAll(List<RowStats> items)
+	{
+		double low = items.isEmpty() ? 0 : Double.MAX_VALUE;
+		for (RowStats r : items)
+		{
+			low = Math.min(low, r.getRate());
+		}
+		if (low <= 0)
+		{
+			return Double.NaN;
+		}
+		double step = 0.01 / low;
+		double sum = 0;
+		// past 40 times the rarest item's average, "not all yet" is below 1 in 10^17
+		for (double t = step / 2; t < 40 / low; t += step)
+		{
+			double all = 1;
+			for (RowStats r : items)
+			{
+				all *= 1 - Math.exp(-r.getRate() * t);
+			}
+			sum += (1 - all) * step;
+		}
+		return sum;
+	}
+
 	/** Sets what this row's expected count is made of; its luck and chance then follow from it. */
 	public RowStats withParts(Parts parts)
 	{
@@ -261,13 +315,6 @@ public class RowStats
 	{
 		this.driestMultiple = multiple;
 		this.driestItem = item;
-		return this;
-	}
-
-	/** Adds a mark shown after the label (" *" for estimates); the label itself stays the same. */
-	public RowStats withMark(String mark)
-	{
-		this.mark = mark == null ? "" : mark;
 		return this;
 	}
 

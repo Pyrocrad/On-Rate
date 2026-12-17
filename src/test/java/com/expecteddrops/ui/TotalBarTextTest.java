@@ -155,20 +155,4 @@ public class TotalBarTextTest
 		});
 	}
 
-	@Test
-	public void theSwitchDrawsTheOldBar() throws Exception
-	{
-		Tracker tracker = hydra();
-		onSwing(() ->
-		{
-			ExpectedDropsPanel panel = panel(tracker);
-			set(panel, "totalBarText", false);
-			panel.showBoss("Alchemical Hydra");
-			panel.refresh();
-			for (String text : barTexts(panel))
-			{
-				assertFalse(text, text.contains("expected by now"));
-			}
-		});
-	}
 }

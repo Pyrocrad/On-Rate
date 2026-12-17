@@ -162,15 +162,4 @@ public class HistoryMoreTest
 		assertEquals(10, rows(labels(panel)));
 	}
 
-	@Test
-	public void theSwitchKeepsTenRowsAndNoLink() throws Exception
-	{
-		ExpectedDropsPanel panel = panel(raids(60));
-		set(panel, "historyMore", false);
-		panel.showBoss(COX);
-		panel.refresh();
-		assertEquals(10, rows(labels(panel)));
-		assertFalse(any(labels(panel), "Show 50"));
-		assertFalse(any(labels(panel), "Show all"));
-	}
 }

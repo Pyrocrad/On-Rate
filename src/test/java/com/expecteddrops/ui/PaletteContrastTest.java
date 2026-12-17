@@ -4,18 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import java.awt.Color;
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
 /** Luck-coloured text stays readable (4.5:1) on the tile, row and pill backgrounds in every colour set. */
 public class PaletteContrastTest
 {
-	@Before
-	public void on()
-	{
-		Palette.readableText = true;
-	}
-
 	@After
 	public void back()
 	{

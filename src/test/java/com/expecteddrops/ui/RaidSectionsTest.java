@@ -266,15 +266,6 @@ public class RaidSectionsTest
 		assertFalse(labels.contains("50% chance"));
 	}
 
-	@Test
-	public void theSwitchTurnsTheBossForecastOff() throws Exception
-	{
-		ExpectedDropsPanel panel = panel(mole(true), false);
-		set(panel, "raidExtras", false);
-		panel.showBoss("Giant Mole");
-		panel.refresh();
-		assertFalse(any(labels(panel), "UNIQUES FORECAST"));
-	}
 
 	/** A boss page with its collection log read: the kill lines it showed, and no items yet. */
 	private static Tracker synced(String boss, String... lines) throws Exception
@@ -450,18 +441,6 @@ public class RaidSectionsTest
 		}
 	}
 
-	@Test
-	public void theSwitchTurnsTheForecastOffOnEveryBoss() throws Exception
-	{
-		for (String name : new String[]{"Zulrah", "Nex", "Vorkath", "Dagannoth Kings"})
-		{
-			ExpectedDropsPanel panel = panel(synced(name, name + " kills: 50"), false);
-			set(panel, "raidExtras", false);
-			panel.showBoss(name);
-			panel.refresh();
-			assertFalse(name, any(labels(panel), "UNIQUES FORECAST"));
-		}
-	}
 
 	@Test
 	public void shareAndEstimateBossesGetTheTable() throws Exception
@@ -491,19 +470,6 @@ public class RaidSectionsTest
 		}
 	}
 
-	@Test
-	public void theSwitchTurnsEverythingOff() throws Exception
-	{
-		ExpectedDropsPanel panel = panel(raided(), true);
-		set(panel, "raidExtras", false);
-		set(panel, "historyOpen", true);
-		panel.showBoss(COX);
-		panel.refresh();
-		List<String> labels = labels(panel);
-		assertFalse(any(labels, "PURPLE CHANCE BY SETUP"));
-		assertFalse(any(labels, "PERSONAL BESTS"));
-		assertFalse(any(labels, ">PB</font>"));
-	}
 
 	@Test
 	public void setupNamesSayTheTeamAndTheModeOrRaidLevel() throws Exception
@@ -676,12 +642,7 @@ public class RaidSectionsTest
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "Solo: 1 · Trio: 3"));
 		assertTrue(any(labels, ">Teams<") || any(labels, "Teams"));
-		// switched off
-		set(panel, "teamSplit", false);
-		panel.refresh();
-		assertFalse(any(labels(panel), "Solo: 1 · Trio: 3"));
 		// a boss without team counting has no such row
-		set(panel, "teamSplit", true);
 		panel.showBoss("Vorkath");
 		panel.refresh();
 		assertFalse(any(labels(panel), "Solo: "));

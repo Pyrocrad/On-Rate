@@ -33,21 +33,14 @@ public class ViewChipTest
 	}
 
 	@Test
-	public void compactIsNarrowerAndKeepsTheHeight() throws Exception
+	public void itFitsNextToTheSortList() throws Exception
 	{
 		onSwing(() ->
 		{
 			ViewChip chip = new ViewChip(v -> { });
 			chip.setView(ItemView.RINGS);
-			Dimension full = chip.getPreferredSize();
-			chip.setCompact(true);
-			Dimension compact = chip.getPreferredSize();
-			assertTrue(compact.width < full.width);
-			assertEquals(full.height, compact.height);
 			// it has to share a 225 px row with "Sort:" and the sort list
-			assertTrue("compact width " + compact.width, compact.width <= 45);
-			// and the named button fits next to "ITEMS" on a boss page
-			assertTrue("full width " + full.width, full.width <= 150);
+			assertTrue("width " + chip.getPreferredSize().width, chip.getPreferredSize().width <= 45);
 		});
 	}
 

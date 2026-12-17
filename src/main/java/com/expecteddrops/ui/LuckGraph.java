@@ -1,6 +1,5 @@
 package com.expecteddrops.ui;
 
-
 import com.onrate.engine.math.Verdict;
 
 import com.onrate.engine.tracking.HistoryPoint;
@@ -317,12 +316,6 @@ class LuckGraph extends JComponent
 			}
 			g.setColor(latestColor);
 			g.drawString(verdict, spot[0], spot[1]);
-		}
-		if (hasFocus())
-		{
-			g.setColor(Theme.ACCENT);
-			g.setStroke(new BasicStroke(1f));
-			g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
 		}
 		g.dispose();
 	}

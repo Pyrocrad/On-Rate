@@ -28,7 +28,6 @@ public final class Palette
 	/** True while the Custom scheme is picked: its colours are the player's own, so text on them is lifted. */
 	private static volatile boolean customScheme;
 
-
 	/** WCAG contrast ratio between two colours (1 to 21). */
 	static double contrast(Color a, Color b)
 	{
@@ -165,9 +164,6 @@ public final class Palette
 		return readable(text(blend(c, Color.WHITE, 0.22)), tint(c));
 	}
 
-	/** False draws text colours as before the contrast fix; only the pixel comparison with the original panel turns it off. */
-	static volatile boolean readableText = true;
-
 	/**
 	 * Text in {@code fg} that can be read on {@code bg}: {@code fg} itself when it already has a 4.5:1 contrast,
 	 * otherwise lifted toward white as little as needed. Text only: the luck colours themselves (bars, dots,
@@ -175,7 +171,7 @@ public final class Palette
 	 */
 	static Color readable(Color fg, Color bg)
 	{
-		if (!readableText || contrast(fg, bg) >= MIN_TEXT_CONTRAST)
+		if (contrast(fg, bg) >= MIN_TEXT_CONTRAST)
 		{
 			return fg;
 		}

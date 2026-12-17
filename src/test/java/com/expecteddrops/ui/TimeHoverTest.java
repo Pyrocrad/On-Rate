@@ -188,45 +188,32 @@ public class TimeHoverTest
 		assertFalse(tip, tip.contains("Level 2 ·"));
 	}
 
-	@Test
-	public void theDoomRowCanBeSwitchedOff() throws Exception
-	{
-		Tracker tracker = tracker();
-		tracker.onChatMessage("Delve level: 3 duration: <col=ff0000>1:00.00</col>", 1_000_000);
-		ExpectedDropsPanel panel = panel(tracker);
-		set(panel, "delveTimes", false);
-		assertTrue(find(tips(panel, DOOM), "Delve times in History") == null);
-	}
 
 	@Test
-	public void aRaidPointsToPersonalBestsOnlyWithTheRaidSections() throws Exception
+	public void aRaidPointsToPersonalBests() throws Exception
 	{
-		for (boolean extras : new boolean[]{true, false})
+		Tracker tracker = tracker();
+		java.util.Map<String, Integer> page = new java.util.LinkedHashMap<>();
+		page.put("Twisted bow", 0);
+		tracker.onClogPage(COX, Collections.singletonList("Chambers of Xeric completions: 0"), page);
+		long now = System.currentTimeMillis() - 100L * 3_600_000;
+		for (int i = 0; i < 3; i++)
 		{
-			Tracker tracker = tracker();
-			java.util.Map<String, Integer> page = new java.util.LinkedHashMap<>();
-			page.put("Twisted bow", 0);
-			tracker.onClogPage(COX, Collections.singletonList("Chambers of Xeric completions: 0"), page);
-			long now = System.currentTimeMillis() - 100L * 3_600_000;
-			for (int i = 0; i < 3; i++)
-			{
-				RaidRecord r = RaidRecord.cox(43_380, 43_380, 1);
-				set(r, "durationMillis", (30 - i) * 60_000);
-				now += 3_600_000;
-				// the Time row reads the game's own time message, not the raid record
-				tracker.onChatMessage("<col=ef20ff>Congratulations - your raid is complete!</col><br>Team size: <col=ff0000>Solo</col> Duration:</col> <col=ff0000>"
-					+ (30 - i) + ":00.00</col>", now - 500);
-				tracker.onRaidRecord(r, now);
-				tracker.onChatMessage("Your completed Chambers of Xeric count is: <col=ff0000>" + (i + 1) + "</col>.", now + 1000);
-			}
-			ExpectedDropsPanel panel = panel(tracker);
-			set(panel, "raidExtras", extras);
-			List<String> tips = tips(panel, COX);
-			String tip = find(tips, "Average time");
-			assertTrue(String.valueOf(tips), tip != null);
-			assertEquals(tip, extras, tip.contains("see Personal bests"));
-			assertFalse(tip, tip.contains("Fastest timed"));
+			RaidRecord r = RaidRecord.cox(43_380, 43_380, 1);
+			set(r, "durationMillis", (30 - i) * 60_000);
+			now += 3_600_000;
+			// the Time row reads the game's own time message, not the raid record
+			tracker.onChatMessage("<col=ef20ff>Congratulations - your raid is complete!</col><br>Team size: <col=ff0000>Solo</col> Duration:</col> <col=ff0000>"
+				+ (30 - i) + ":00.00</col>", now - 500);
+			tracker.onRaidRecord(r, now);
+			tracker.onChatMessage("Your completed Chambers of Xeric count is: <col=ff0000>" + (i + 1) + "</col>.", now + 1000);
 		}
+		ExpectedDropsPanel panel = panel(tracker);
+		List<String> tips = tips(panel, COX);
+		String tip = find(tips, "Average time");
+		assertTrue(String.valueOf(tips), tip != null);
+		assertTrue(tip, tip.contains("see Personal bests"));
+		assertFalse(tip, tip.contains("Fastest timed"));
 	}
 
 	@Test

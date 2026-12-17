@@ -16,8 +16,7 @@ import net.runelite.client.ui.ColorScheme;
 /**
  * The box the verdict tiles are drawn in, for the rest of the panel: a rounded card with a hairline outline.
  * A list of rows goes into one card with a thin line between
- * rows (see {@link #box}). With the look turned off ({@link #setBoxed}) it is a plain panel again, so the pixel
- * test can compare the page with the original.
+ * rows (see {@link #box}).
  */
 class Card extends JPanel
 {
@@ -27,7 +26,6 @@ class Card extends JPanel
 	private static final String GRID = "grid";
 	private static final int ARC = 8;
 
-	private boolean boxed = true;
 	private Color outline = Theme.OUTLINE;
 
 	Card()
@@ -38,19 +36,6 @@ class Card extends JPanel
 		setOpaque(false);
 		// the rows start inside the outline
 		setBorder(new EmptyBorder(1, 1, 1, 1));
-	}
-
-	/** On: the rounded card. Off: a plain panel in the background colour. */
-	void setBoxed(boolean boxed)
-	{
-		this.boxed = boxed;
-		setOpaque(!boxed);
-		repaint();
-	}
-
-	boolean isBoxed()
-	{
-		return boxed;
 	}
 
 	/** The colour of the line around the card. */
@@ -69,11 +54,6 @@ class Card extends JPanel
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
-		if (!boxed)
-		{
-			super.paintComponent(graphics);
-			return;
-		}
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(getBackground());
@@ -86,10 +66,6 @@ class Card extends JPanel
 	public void paint(Graphics graphics)
 	{
 		super.paint(graphics);
-		if (!boxed)
-		{
-			return;
-		}
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		int w = getWidth();

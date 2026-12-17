@@ -36,11 +36,6 @@ class EffortBar extends JComponent
 		return Math.max(0, Math.min(1, Math.log10(1 + hours) / Math.log10(1 + FULL_HOURS)));
 	}
 
-	double getFraction()
-	{
-		return fraction;
-	}
-
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
