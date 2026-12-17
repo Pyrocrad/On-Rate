@@ -259,16 +259,6 @@ public class RowStats
 	}
 
 	/**
-	 * The Green log's luck at finishing the log, from the chance to have all of it (see {@link #chanceAll}). Not done
-	 * yet: the middle of the players not done either, (1 - chance) / 2. Done: the middle of the players done by then,
-	 * 1 - chance / 2. So "not done" is never worse than on rate while most players aren't done either.
-	 */
-	public static double finishLuck(boolean done, double chance)
-	{
-		return done ? 1 - chance / 2 : (1 - chance) / 2;
-	}
-
-	/**
 	 * The average kills to have every one of these items (what TempleOSRS calls EKC): the area under
 	 * "not all of them yet", 1 - product of (1 - e^(-rate * kills)), summed in small steps. NaN when an
 	 * item has no rate, or there are none.

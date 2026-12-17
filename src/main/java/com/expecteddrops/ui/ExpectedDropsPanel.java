@@ -217,30 +217,21 @@ public class ExpectedDropsPanel extends PluginPanel
 		String under = null;
 		List<RowStats> missing = new ArrayList<>();
 		Tip tip = new Tip("Green log").row("You have", d.getReceived() + " of " + items.size() + " items");
-		if (boss == null)
+		if (!done)
 		{
+			// not done: judged on how many items you have; "how many players have it all" is under 1% almost everywhere
 			tip.row("Average player by now", formatExpected(d.getExpected()))
 				.row("Compared", capital(luckPercent(d.getShares(), d.getReceived())))
 				.line(capital(sharesLine(d.getShares(), d.getReceived())), Theme.TEXT_MUTED);
-		}
-		else if (!done)
-		{
-			double now = RowStats.chanceAll(items, 1);
-			// no line under it: early on "under 1%" at almost every boss says nothing (the EKC is in the dropdown)
-			luck = RowStats.finishLuck(false, now);
-			List<String> names = new ArrayList<>();
 			for (RowStats r : items)
 			{
 				if (r.getReceived() == 0)
 				{
 					missing.add(r);
-					names.add(r.getLabel());
 				}
 			}
-			tip.row("Whole log by now", shareOf(now) + " of players")
-				.row("Still missing", names.size() <= 3 ? String.join(", ", names) : names.size() + " items");
 		}
-		else
+		else if (boss != null)
 		{
 			// done: judged on when you finished, or plain "Done" when that isn't known
 			luck = Double.NaN;
@@ -248,7 +239,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			if (at > 0)
 			{
 				double then = RowStats.chanceAll(items, Math.min(1, (double) at / kc));
-				luck = RowStats.finishLuck(true, then);
+				luck = 1 - then / 2; // the middle of the players done by then
 				under = fmt("Done at %s %,d \u00b7 quicker than %s", one, at, shareOf(1 - then)) + ekc;
 				tip.row("Done at", fmt("%s %,d", one, at)).row("Players done by then", shareOf(then));
 			}
@@ -259,12 +250,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		boolean judged = !Double.isNaN(luck) && !(done && boss == null);
 		String hover = tip.row("Whole log, on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
-			.note(boss == null ? "How many of the items here you have at least one of; extra copies don't count. The average "
-				+ "player is worked out from the drop rates and your kill counts."
-				: "Judged on having the whole log, as TempleOSRS's EKC: " + (done ? "how many players would have finished by "
-				+ "the " + one + " you did." : "how many players at your " + one + " count would have finished by now.")
-				+ " Whole log, on average: the " + unit + " the average player needs for all " + items.size()
-				+ ", from the first one. Extra copies don't count.")
+			.note(done && boss != null ? "Done: judged on how many players would have finished by the " + one + " you did, "
+				+ "as TempleOSRS's EKC." : "How many of the items here you have at least one of; extra copies don't count. "
+				+ "The average player is worked out from the drop rates and your kill count" + (unit == null ? "s." : "."))
+			.note(Double.isNaN(all) ? null : "Whole log, on average: the " + unit + " the average player needs for all "
+				+ items.size() + ", from the first one.")
 			.note(note)
 			.note(click ? "Click for what's left: the EKC, and how many more " + unit + " it takes on average." : null)
 			.wide();
@@ -291,7 +281,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			left(line);
 			collectedBox.add(line);
 		}
-		if (!missing.isEmpty() && missing.size() <= 2)
+		if (boss != null && !missing.isEmpty() && missing.size() <= 2)
 		{
 			for (RowStats r : missing)
 			{
