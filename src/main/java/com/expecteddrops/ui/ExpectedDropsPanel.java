@@ -189,41 +189,55 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/**
-	 * The Items collected line under the tiles: how many different items you have against the average player,
-	 * with the kills the average player needs for all of them in its hover (boss pages only: on the account
-	 * a kill means something else at every boss, so {@code unit} is null there). Not shown without tiles or
-	 * with fewer than 3 items.
+	 * The Green log line under the tiles: how many different items you have, with the verdict on that against the
+	 * average player, and in its hover the kills the average player needs for all of them (boss pages only: on the
+	 * account a kill means something else at every boss, so {@code unit} is null there). With {@code forecast} a
+	 * click opens what's left under it. Not shown without tiles, nor with fewer than 3 items and no forecast.
+	 *
+	 * @return whether the forecast is open and should be drawn under it
 	 */
-	private void showCollected(List<RowStats> items, String unit, String note)
+	private boolean showCollected(List<RowStats> items, String unit, String note, boolean forecast)
 	{
 		collectedBox.removeAll();
-		collectedBox.setVisible(verdictTiles.isVisible() && items.size() > 2);
+		collectedBox.setVisible(verdictTiles.isVisible() && !items.isEmpty() && (items.size() > 2 || forecast));
 		if (!collectedBox.isVisible())
 		{
-			return;
+			return false;
 		}
 		RowStats d = RowStats.collected(items);
+		boolean done = d.getReceived() == items.size();
+		boolean click = forecast && !done;
 		double all = unit == null ? Double.NaN : RowStats.killsForAll(items);
-		String tip = new Tip("Items collected")
-			.row("You have", d.getReceived() + " of " + items.size())
+		String tip = new Tip("Green log")
+			.row("You have", d.getReceived() + " of " + items.size() + " items")
 			.row("Average player by now", formatExpected(d.getExpected()))
 			.row("Compared", capital(luckPercent(d.getShares(), d.getReceived())))
 			.line(capital(sharesLine(d.getShares(), d.getReceived())), Theme.TEXT_MUTED)
-			.row("All " + items.size() + ", on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
-			.note("How many of the items here you have at least one of. Extra copies don't count. The average player "
-				+ "is worked out from the drop rates and your kill count" + (unit == null ? "s." : "."))
+			.row("Whole log, on average", Double.isNaN(all) ? null : fmt("%,.0f %s", all, unit))
+			.note("How many of the items here you have at least one of; extra copies don't count. The average player "
+				+ "is worked out from the drop rates and your kill count" + (unit == null ? "s." : ". Whole log: the "
+				+ unit + " the average player needs for all " + items.size() + ", from the first one."))
 			.note(note)
+			.note(click ? "Click for what's left: how many more " + unit + " until 50% and 90% of players would have "
+				+ "it all. Each one is a fresh roll." : null)
 			.wide();
 		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
 		row.setBackground(Theme.SURFACE);
 		row.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
 		left(row);
-		row.add(rowLabel("Items collected", Theme.TEXT), BorderLayout.CENTER);
-		row.add(rowLabel(fmt("%d of %d, avg %s", d.getReceived(), items.size(), formatExpected(d.getExpected())),
-			Palette.onRow(Palette.verdict(d.getLuck()).brighter())), BorderLayout.EAST);
+		row.add(rowLabel("Green log " + d.getReceived() + " / " + items.size() + (click ? logOpen ? " \u25be" : " \u25b8" : ""),
+			Theme.TEXT), BorderLayout.CENTER);
+		row.add(rowLabel(done ? "Done" : Verdict.labelOf(d.getLuck()), Palette.onRow(Palette.verdict(d.getLuck()).brighter())),
+			BorderLayout.EAST);
 		fullWidth(row);
-		setTip(row, tip, null);
+		setTip(row, tip, click ? () ->
+		{
+			logOpen = !logOpen;
+			refresh();
+		} : null);
 		collectedBox.add(row);
+		logBox.setVisible(click && logOpen);
+		return logBox.isVisible();
 	}
 
 	private static JPanel darkRow(int gap)
@@ -412,7 +426,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** Whether each raid section is open (they start folded, like History). */
 	private boolean setupsOpen;
 	private boolean bestsOpen;
-	/** Raids left for the log: folded open or not. */
+	/** The forecast under the Green log line: open or not (not remembered). */
 	private boolean logOpen;
 	private boolean pointsOpen;
 	/** Purple chance by setup: the GP value tab instead of the purple chance tab. */
@@ -473,8 +487,10 @@ public class ExpectedDropsPanel extends PluginPanel
 	private final JLabel syncLabel = new JLabel();
 	/** Boss pages: GE value received vs expected, weighed by price (the verdict only counts). */
 	private final JLabel valueLabel = new JLabel();
-	/** The Items collected line under the tiles (see {@link #showCollected}). */
+	/** The Green log line under the tiles (see {@link #showCollected}). */
 	private final JPanel collectedBox = new JPanel(new GridLayout(1, 1));
+	/** The forecast under the Green log line, open after a click on it. */
+	private final JPanel logBox = new JPanel();
 	/** Two answers side by side: how many uniques, and what they're worth. */
 	private final JPanel verdictTiles = new JPanel()
 	{
@@ -500,7 +516,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	private final JLabel levelsLabel = new JLabel();
 	private final JButton expectedTab = new JButton("Expected");
 	private final JButton receivedTab = new JButton("Received");
-	private final JPanel rowsPanel = new JPanel();
+	private JPanel rowsPanel = new JPanel();
 	private final JLabel noteLabel = new JLabel();
 	private final JLabel resetButton = new JLabel("<html><u>Reset this boss\u2026</u></html>");
 	/** Boss pages: the explanations behind the numbers (hover only), first on the footer line. */
@@ -735,6 +751,12 @@ public class ExpectedDropsPanel extends PluginPanel
 		collectedBox.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
 		hide(collectedBox);
 		top.add(collectedBox);
+		logBox.setLayout(new BoxLayout(logBox, BoxLayout.Y_AXIS));
+		clear(logBox);
+		left(logBox);
+		logBox.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
+		hide(logBox);
+		top.add(logBox);
 		small(notableLabel);
 		gray(notableLabel);
 		left(notableLabel);
@@ -1437,7 +1459,7 @@ public class ExpectedDropsPanel extends PluginPanel
 
 	/**
 	 * Remembers which of History, Personal bests and Points over time were left open, also after RuneLite is
-	 * closed. Purple chance by setup and Raids left for the log always start folded. Call once, right after
+	 * closed. Purple chance by setup and the Green log forecast always start folded. Call once, right after
 	 * the panel is made.
 	 */
 	public void setFoldStateStore(String saved, Consumer<String> saver)
@@ -1672,10 +1694,23 @@ public class ExpectedDropsPanel extends PluginPanel
 		rangeHighAny = stats.rangeHigh() == null ? null : stats.rangeHigh().getAnyRow();
 		showTiles(unsynced || sharedOnly || noTeams ? null : any, value, lastValueTip, raid ? "purples" : "uniques", counted, null,
 			!unsynced && !sharedOnly ? bossFacts(stats, counted, raid, delve) : Collections.emptyList(), true);
-		if (!unsynced && !noTeams)
+		if (!unsynced && !noTeams && showCollected(counted, Tracker.unit(stats.getBoss()),
+			tracker.getCatalog().poolsOf(stats.getBoss()).isEmpty() ? null : "Not counted: items other bosses drop too.",
+			raid || logTableAllowed(stats.getBoss()) && !sharedOnly))
 		{
-			showCollected(counted, Tracker.unit(stats.getBoss()),
-				tracker.getCatalog().poolsOf(stats.getBoss()).isEmpty() ? null : "Not counted: items other bosses drop too.");
+			// the forecast draws into the box under the line instead of the page's rows
+			JPanel rows = rowsPanel;
+			rowsPanel = logBox;
+			if (raid)
+			{
+				renderLogForecast(stats, raidInsights(stats.getBoss().getName(), o.isGeValue()));
+			}
+			else
+			{
+				renderBossLogForecast(stats);
+			}
+			rowsPanel = rows;
+			Card.box(logBox);
 		}
 		rangeHighAny = null;
 		if (noTeams)
@@ -1720,10 +1755,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		if (raid)
 		{
 			renderRaidInsights(stats, o.isGeValue());
-		}
-		else if (!raid && logTableAllowed(stats.getBoss()) && !sharedOnly)
-		{
-			renderBossLogForecast(stats);
 		}
 
 		StringBuilder note = new StringBuilder();
@@ -1948,6 +1979,8 @@ public class ExpectedDropsPanel extends PluginPanel
 		notableLabel.setVisible(notable != null);
 		verdictTiles.setVisible(tiles);
 		hide(collectedBox);
+		hide(logBox);
+		logBox.removeAll();
 		verdictLabel.setVisible(!tiles);
 		summaryLabel.setVisible(!tiles);
 		if (!tiles)
@@ -2168,7 +2201,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				collected.add(pool.toRow());
 			}
 		}
-		showCollected(collected, null, "Items several bosses drop count once, when On Rate knows every kill count.");
+		showCollected(collected, null, "Items several bosses drop count once, when On Rate knows every kill count.", false);
 
 		showLastUnique();
 
@@ -3486,11 +3519,9 @@ public class ExpectedDropsPanel extends PluginPanel
 		RaidInsights insights = raidInsights(boss.getName(), gp);
 		if (insights.isEmpty())
 		{
-			renderLogForecast(stats, insights);
 			return;
 		}
 		renderSetups(boss, insights, gp);
-		renderLogForecast(stats, insights);
 		renderBests(boss, insights);
 		renderPointsOverTime(boss, insights);
 	}
@@ -3506,10 +3537,7 @@ public class ExpectedDropsPanel extends PluginPanel
 		String basis = recent != null
 			? fmt("your last %,d raid%s", recent.getRaids(), plural(recent.getRaids()))
 			: "the settings (no raids recorded yet)";
-		renderLogTable(stats, "RAIDS LEFT FOR THE LOG",
-			"How many more raids it takes to have every unique you're missing, at how you raid now. "
-				+ "Each raid is a fresh roll: raids you already did don't change it",
-			"Open this raid's collection log page once, so On Rate knows which uniques you have.",
+		renderLogTable(stats, "Open this raid's collection log page once, so On Rate knows which uniques you have.",
 			"You have every unique and the pet. Nothing left for this log page.",
 			stats.isClogSynced() ? raidMissing(stats, insights) : null, avg, basis, "raids", null);
 	}
@@ -3522,14 +3550,11 @@ public class ExpectedDropsPanel extends PluginPanel
 	{
 		BossDefinition boss = stats.getBoss();
 		String unit = Tracker.unit(boss);
-		String headingTip = "How many more " + unit + " it takes to have every unique you're missing, at the chances shown. "
-			+ "Each " + Tracker.unitOne(boss) + " is a fresh roll: " + unit
-			+ " you already did don't change it";
 		String unsynced = "Open this boss's collection log page once, so On Rate knows which uniques you have.";
 		String footnote = logFootnote(stats);
 		if (boss.hasParts())
 		{
-			renderPartForecasts(stats, "UNIQUES FORECAST", headingTip, unsynced, footnote);
+			renderPartForecasts(stats, unsynced, footnote);
 			return;
 		}
 		double seconds = boss.isDelve()
@@ -3553,7 +3578,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 			m = killMissing(stats, counted);
 		}
-		renderLogTable(stats, "UNIQUES FORECAST", headingTip, unsynced,
+		renderLogTable(stats, unsynced,
 			"You have every unique and the pet. Nothing left for this log page.",
 			m, seconds > 0 ? Math.round(seconds * 1000) : -1, "the drop rates", unit, footnote);
 	}
@@ -3589,14 +3614,9 @@ public class ExpectedDropsPanel extends PluginPanel
 	 * A combined page (Dagannoth Kings...): one small table per part, with that part's own kill count and rates,
 	 * never a blend. A part with no kills yet shows a note instead of a table.
 	 */
-	private void renderPartForecasts(BossStats stats, String heading, String headingTip, String unsyncedNote, String footnote)
+	private void renderPartForecasts(BossStats stats, String unsyncedNote, String footnote)
 	{
 		BossDefinition boss = stats.getBoss();
-		addFoldHeading(heading, logOpen, headingTip, () -> logOpen = !logOpen);
-		if (!logOpen)
-		{
-			return;
-		}
 		if (!stats.isClogSynced())
 		{
 			addHistoryNote(unsyncedNote);
@@ -3658,19 +3678,14 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/**
-	 * The folded forecast table: what's missing, and the {@code unit}s until 50% and 90% of players at these
+	 * The forecast table under the Green log line: what's missing, and the {@code unit}s until 50% and 90% of players at these
 	 * chances would have everything. A forecast, not a target.
 	 *
 	 * @param m null when the collection log page isn't loaded yet
 	 */
-	private void renderLogTable(BossStats stats, String heading, String headingTip, String unsyncedNote, String doneNote,
+	private void renderLogTable(BossStats stats, String unsyncedNote, String doneNote,
 		RaidMissing m, long avg, String basis, String unit, String footnote)
 	{
-		addFoldHeading(heading, logOpen, headingTip, () -> logOpen = !logOpen);
-		if (!logOpen)
-		{
-			return;
-		}
 		if (m == null)
 		{
 			addHistoryNote(unsyncedNote);
@@ -3856,48 +3871,6 @@ public class ExpectedDropsPanel extends PluginPanel
 		double seconds = ItemTimes.secondsPerKill(tracker,
 			KillTimes.bundled(), boss, stats);
 		String units = Tracker.unit(boss);
-		// the sentence follows the table's rule; a combined page has no one blended sentence (its tables are per part)
-		if (stats.isClogSynced() && (raid || logTableAllowed(boss) && !boss.hasParts()))
-		{
-			// the missing items and, apart, the pet: the line gives the log with and without it
-			List<String> names = new ArrayList<>();
-			List<Double> chances = new ArrayList<>();
-			double pet = Double.NaN;
-			String petLabel = null;
-			RaidMissing m;
-			if (raid)
-			{
-				m = raidMissing(stats, raidInsights(boss.getName(), false));
-				names.addAll(m.names);
-				chances.addAll(m.chances);
-				pet = m.pet;
-				petLabel = petName(stats);
-			}
-			else
-			{
-				m = killMissing(stats, counted);
-				names.addAll(m.names);
-				chances.addAll(m.chances);
-				pet = m.pet;
-				petLabel = m.petLabel;
-			}
-			boolean petMissing = !Double.isNaN(pet);
-			double[] items = chances.stream().mapToDouble(Double::doubleValue).toArray();
-			long withoutPet = LogForecast.raidsFor(items, copiesOf(m, false), 0.5);
-			long withPet = withoutPet;
-			if (petMissing)
-			{
-				double[] all = Arrays.copyOf(items, items.length + 1);
-				all[items.length] = pet;
-				withPet = LogForecast.raidsFor(all, copiesOf(m, true), 0.5);
-			}
-			String only = names.size() == 1 && !petMissing ? names.get(0) : names.isEmpty() && petMissing ? petLabel : null;
-			String line = Texts.logLeftLine(withPet, withoutPet, petMissing, seconds, units, only);
-			if (line != null)
-			{
-				facts.add(line);
-			}
-		}
 		RowStats any = stats.getAnyRow();
 		String pace = Texts.averagePaceLine(any == null ? Double.NaN : any.getRate(), seconds, units, raid ? "purple" : "unique");
 		if (pace != null)

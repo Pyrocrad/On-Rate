@@ -1049,36 +1049,6 @@ final class Texts
 	}
 
 	/**
-	 * The log forecast as a sentence. With the pet still missing it gives both: "Rest of the log, 50% chance:
-	 * 1,520 more kills (~790 h) with the pet, 1,010 (~520 h) without." Else one figure: "Rest of the log: 50%
-	 * chance within 1,010 more kills (~520 h)." A chance, not a promise, and the same whatever came before. Null
-	 * when nothing is missing or it can't be done.
-	 *
-	 * @param withPet    kills (or raids) after which half of players with these chances would have everything,
-	 *                   the pet included
-	 * @param withoutPet the same without the pet (equal to {@code withPet} when the pet isn't missing)
-	 * @param petMissing whether the pet is still missing
-	 * @param seconds    seconds per kill, NaN when unknown (then no hours)
-	 * @param units      "kills", "raids"
-	 * @param onlyItem   the one item still missing (the pet when it's the last), or null when there are more
-	 */
-	static String logLeftLine(long withPet, long withoutPet, boolean petMissing, double seconds, String units, String onlyItem)
-	{
-		if (withPet <= 0)
-		{
-			return null;
-		}
-		if (petMissing && withoutPet > 0 && withoutPet < withPet)
-		{
-			return fmt("Rest of the log, 50%% chance: %,d more %s%s with the pet, %,d%s without.",
-				withPet, units, aboutTime(withPet * seconds), withoutPet, aboutTime(withoutPet * seconds));
-		}
-		String what = onlyItem == null ? "Rest of the log" : "Last item for the log, " + onlyItem;
-		return fmt("%s: 50%% chance within %,d more %s%s.", what, withPet, units,
-			aboutTime(withPet * seconds));
-	}
-
-	/**
 	 * The average pace: "On average one unique every 82 kills (~9.5 h)." Each kill is its own roll, so this
 	 * is the same after a long wait as after a drop. Null when nothing is expected.
 	 *

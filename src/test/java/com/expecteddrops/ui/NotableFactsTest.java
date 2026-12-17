@@ -88,23 +88,6 @@ public class NotableFactsTest
 			Double.NaN, Double.NaN, "uniques").stream().noneMatch(f -> f.startsWith("Of ")));
 	}
 
-	@Test
-	public void theRestOfTheLogAsKillsAndHours()
-	{
-		// the pet still missing: both figures (1,520 kills at 2.5 minutes a kill is about 63 hours)
-		assertEquals("Rest of the log, 50% chance: 1,520 more kills (~63 h) with the pet, 1,010 (~42 h) without.",
-			Texts.logLeftLine(1520, 1010, true, 150, "kills", null));
-		assertEquals("Rest of the log, 50% chance: 1,520 more kills with the pet, 1,010 without.",
-			Texts.logLeftLine(1520, 1010, true, Double.NaN, "kills", null));
-		// the pet in the log already: one figure
-		assertEquals("Rest of the log: 50% chance within 40 more raids (~9.3 h).", Texts.logLeftLine(40, 40, false, 840, "raids", null));
-		// only the pet left: named
-		assertEquals("Last item for the log, Vorki: 50% chance within 2,080 more kills.",
-			Texts.logLeftLine(2080, 0, true, Double.NaN, "kills", "Vorki"));
-		// nothing missing, or it can't be done at these chances
-		assertEquals(null, Texts.logLeftLine(0, 0, false, 150, "kills", null));
-		assertEquals(null, Texts.logLeftLine(com.onrate.engine.stats.LogForecast.NEVER, -1, true, 150, "kills", null));
-	}
 
 	@Test
 	public void theAveragePaceOfUniques()

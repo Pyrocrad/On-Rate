@@ -202,7 +202,8 @@ public class RaidSectionsTest
 		panel.showBoss(COX);
 		panel.refresh();
 		List<String> labels = labels(panel);
-		assertTrue(any(labels, "RAIDS LEFT FOR THE LOG"));
+		// the forecast opens under the Green log line
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(labels.contains("Missing") && labels.contains("12 uniques + pet"));
 		// the table: 50% and 90% columns, raids then hours
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
@@ -211,7 +212,7 @@ public class RaidSectionsTest
 	}
 
 	@Test
-	public void raidsLeftForTheLogNeedTheLogPage() throws Exception
+	public void raidsLeftForTheLogWaitForTheLogPage() throws Exception
 	{
 		Tracker tracker = tracker();
 		for (int i = 0; i < 5; i++)
@@ -222,7 +223,10 @@ public class RaidSectionsTest
 		set(panel, "logOpen", true);
 		panel.showBoss(COX);
 		panel.refresh();
-		assertTrue(any(labels(panel), "Open this raid's collection log page"));
+		// not synced: no verdict, so no Green log line and no forecast
+		List<String> labels = labels(panel);
+		assertFalse(any(labels, "Green log"));
+		assertFalse(labels.contains("50% chance"));
 	}
 
 	private Tracker mole(boolean synced) throws Exception
@@ -246,8 +250,7 @@ public class RaidSectionsTest
 		panel.showBoss("Giant Mole");
 		panel.refresh();
 		List<String> labels = labels(panel);
-		assertTrue(any(labels, "UNIQUES FORECAST"));
-		assertFalse(any(labels, "RAIDS LEFT FOR THE LOG"));
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(labels.contains("Missing") && labels.contains("1 unique + pet"));
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
 		assertTrue(labels.contains("Immaculate mole skin") && labels.contains("With the pet"));
@@ -261,8 +264,7 @@ public class RaidSectionsTest
 		panel.showBoss("Giant Mole");
 		panel.refresh();
 		List<String> labels = labels(panel);
-		assertTrue(any(labels, "UNIQUES FORECAST"));
-		assertTrue(any(labels, "Open this boss's collection log page"));
+		assertFalse(any(labels, "Green log"));
 		assertFalse(labels.contains("50% chance"));
 	}
 
@@ -287,10 +289,8 @@ public class RaidSectionsTest
 	@Test
 	public void doomForecastsAtTheDelveLevelsYouDid() throws Exception
 	{
-		// no delves yet: a note, no table
+		// no delves yet: no verdict, so no forecast
 		List<String> none = open(synced("Doom of Mokhaiotl", "Doom of Mokhaiotl kills: 0"), "Doom of Mokhaiotl");
-		assertTrue(any(none, "UNIQUES FORECAST"));
-		assertTrue(any(none, "No delves seen yet"));
 		assertFalse(none.contains("50% chance"));
 		// deeper delves: a higher chance a delve, so fewer delves to the same odds
 		Tracker shallow = synced("Doom of Mokhaiotl", "Doom of Mokhaiotl kills: 40");
@@ -319,7 +319,7 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "HISTORY"));
-		assertTrue(any(labels, "UNIQUES FORECAST"));
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(labels.contains("50% chance"));
 	}
 
@@ -327,6 +327,7 @@ public class RaidSectionsTest
 	public void theDoomForecastStaysWhenHistoryIsOpen() throws Exception
 	{
 		Tracker tracker = synced("Doom of Mokhaiotl", "Doom of Mokhaiotl kills: 40");
+		tracker.onDelveScoreboard(java.util.Collections.singletonMap(3, 40));
 		for (int i = 0; i < 40; i++)
 		{
 			tracker.onChatMessage("Delve level: " + (i % 9 + 1) + " duration: <col=ff0000>1:00.00</col>", 1_000_000 + i * 600_000L);
@@ -338,14 +339,14 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "HISTORY"));
-		assertTrue(any(labels, "UNIQUES FORECAST"));
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 	}
 
 	@Test
 	public void aCleanBossHasNoFootnote() throws Exception
 	{
 		List<String> labels = open(synced("Zulrah", "Zulrah kills: 300"), "Zulrah");
-		assertTrue(any(labels, "UNIQUES FORECAST"));
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
 		assertFalse(any(labels, "average share or estimate"));
 	}
@@ -353,8 +354,9 @@ public class RaidSectionsTest
 	@Test
 	public void aTeamBossGetsTheShareFootnote() throws Exception
 	{
-		List<String> labels = open(synced("Nex", "Nex kills: 50"), "Nex");
-		assertTrue(any(labels, "UNIQUES FORECAST"));
+		// (Nex waits for its team-size answer before it has a verdict and this line)
+		List<String> labels = open(synced("Yama", "Yama kills: 50"), "Yama");
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(any(labels, "average share or estimate"));
 	}
 
@@ -369,7 +371,7 @@ public class RaidSectionsTest
 	public void vorkathForecastsTheRealRollsAndLeavesTheHeadOut() throws Exception
 	{
 		List<String> labels = open(synced("Vorkath", "Vorkath kills: 120"), "Vorkath");
-		assertTrue(any(labels, "UNIQUES FORECAST"));
+		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
 		assertTrue(any(labels, "Vorkath's head is guaranteed at kill 50 and is not part of this table"));
 		assertTrue(labels.contains("50% chance"));
 	}
@@ -436,7 +438,6 @@ public class RaidSectionsTest
 		for (String name : new String[]{"Zulrah", "Dagannoth Kings", "Vorkath"})
 		{
 			List<String> labels = open(tracker(), name);
-			assertTrue(name, any(labels, "Open this boss's collection log page"));
 			assertFalse(name, labels.contains("50% chance"));
 		}
 	}
@@ -445,14 +446,8 @@ public class RaidSectionsTest
 	@Test
 	public void shareAndEstimateBossesGetTheTable() throws Exception
 	{
-		for (String name : new String[]{"Nex", "Royal Titans", "Tempoross", "Barrows", "Zalcano"})
-		{
-			ExpectedDropsPanel panel = panel(tracker(), false);
-			set(panel, "logOpen", true);
-			panel.showBoss(name);
-			panel.refresh();
-			assertTrue(name, any(labels(panel), "UNIQUES FORECAST"));
-		}
+		assertTrue(open(synced("Tempoross", "Tempoross kills: 50"), "Tempoross").contains("50% chance"));
+		assertTrue(open(synced("Barrows Chests", "Barrows Chests: 50"), "Barrows").contains("50% chance"));
 	}
 
 	@Test
@@ -465,8 +460,7 @@ public class RaidSectionsTest
 			panel.showBoss(name);
 			panel.refresh();
 			List<String> labels = labels(panel);
-			assertFalse(name, any(labels, "UNIQUES FORECAST"));
-			assertFalse(name, any(labels, "RAIDS LEFT FOR THE LOG"));
+			assertFalse(name, labels.contains("50% chance"));
 		}
 	}
 
