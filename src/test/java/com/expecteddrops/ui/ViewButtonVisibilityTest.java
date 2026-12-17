@@ -33,7 +33,7 @@ public class ViewButtonVisibilityTest
 	private static ExpectedDropsPanel panel() throws Exception
 	{
 		return new ExpectedDropsPanel(tracker(), null, () -> RAIDS, s -> -1, () -> { }, name -> 0L,
-			() -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, false, true));
+			() -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, true));
 	}
 
 	private static boolean visible(ExpectedDropsPanel panel, String field) throws Exception

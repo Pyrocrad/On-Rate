@@ -83,7 +83,7 @@ public class ValueSortTest
 		// every item is worth 1m, except that a different price per item makes the order depend on the item
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { },
 			name -> 1_000_000L + Math.abs(name.hashCode() % 50) * 1_000_000L,
-			() -> new ViewOptions(ItemView.TARGET_BARS, geValue, false, false, false, true));
+			() -> new ViewOptions(ItemView.TARGET_BARS, geValue, false, false, true));
 		panel.showBoss(ExpectedDropsPanel.ACCOUNT);
 		panel.refresh();
 		return panel;
@@ -150,7 +150,7 @@ public class ValueSortTest
 		Tracker tracker = seededTracker();
 		boolean[] geValue = {true};
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { },
-			name -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, geValue[0], false, false, false, true));
+			name -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, geValue[0], false, false, true));
 		panel.showBoss(ExpectedDropsPanel.ACCOUNT);
 		JComboBox<Object> box = sortBox(panel);
 		select(box, "Luckiest by GP value");

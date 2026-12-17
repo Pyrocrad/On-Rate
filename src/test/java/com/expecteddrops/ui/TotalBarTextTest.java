@@ -51,7 +51,7 @@ public class TotalBarTextTest
 	private static ExpectedDropsPanel panel(Tracker tracker)
 	{
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> raid -> 0.035, s -> -1, () -> { },
-			s -> 0L, () -> new ViewOptions(ItemView.DELVE_BARS, false, false, false, false, true));
+			s -> 0L, () -> new ViewOptions(ItemView.DELVE_BARS, false, false, false, true));
 		panel.setSize(225, 20000);
 		return panel;
 	}

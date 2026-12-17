@@ -49,7 +49,7 @@ public class RaidSectionsTest
 	{
 		RaidSettings raids = raid -> 0.035;
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> raids, s -> -1, () -> { },
-			s -> "Twisted bow".equals(s) ? 1_000_000_000L : 0L, () -> new ViewOptions(ItemView.TARGET_BARS, gp, false, false, false, true));
+			s -> "Twisted bow".equals(s) ? 1_000_000_000L : 0L, () -> new ViewOptions(ItemView.TARGET_BARS, gp, false, false, true));
 		panel.setSize(225, 6000);
 		return panel;
 	}

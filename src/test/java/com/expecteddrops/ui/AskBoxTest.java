@@ -83,7 +83,7 @@ public class AskBoxTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { },
-				s -> 0L, () -> new ViewOptions(view, false, false, false, false, true));
+				s -> 0L, () -> new ViewOptions(view, false, false, false, true));
 			panel.setSize(225, 3000);
 			panel.showBoss(boss);
 			panel.refresh();
@@ -97,7 +97,7 @@ public class AskBoxTest
 	{
 		log("Giant Mole", 1300, SKIN, 1, "Baby mole", 0);
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { },
-			s -> s.equals(SKIN) ? 1_000_000L : 0L, () -> new ViewOptions(ItemView.TARGET_BARS, true, false, false, false, true));
+			s -> s.equals(SKIN) ? 1_000_000L : 0L, () -> new ViewOptions(ItemView.TARGET_BARS, true, false, false, true));
 		java.lang.reflect.Method m = ExpectedDropsPanel.class.getDeclaredMethod("bossValueOf", BossStats.class);
 		m.setAccessible(true);
 		assertNull(m.invoke(panel, tracker.stats("Giant Mole", RAIDS)));

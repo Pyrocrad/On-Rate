@@ -51,6 +51,8 @@ class VerdictTile extends JPanel
 		luck.setAlignmentX(LEFT_ALIGNMENT);
 		add(key);
 		add(word);
+		// a two-line verdict beside a one-line one: both tiles keep their numbers on the same line
+		add(Box.createVerticalGlue());
 		add(numbers);
 		add(luck);
 	}
@@ -255,7 +257,10 @@ class VerdictTile extends JPanel
 		setToolTipText(tip);
 		for (Component c : getComponents())
 		{
-			((JLabel) c).setToolTipText(tip);
+			if (c instanceof JLabel)
+			{
+				((JLabel) c).setToolTipText(tip);
+			}
 		}
 		// the tile was taken out of its row while its text changed: drop the size it remembers
 		invalidate();

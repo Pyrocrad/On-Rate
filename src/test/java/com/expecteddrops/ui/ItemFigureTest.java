@@ -345,7 +345,7 @@ public class ItemFigureTest
 	{
 		RaidSettings raids = raid -> 0.03;
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> raids, s -> -1, () -> { },
-			s -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, true, false, false, false, true));
+			s -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, true, false, false, true));
 		set(panel, "accountTab", tab);
 		set(panel, "topMode", mode);
 		panel.showBoss(ExpectedDropsPanel.ACCOUNT);

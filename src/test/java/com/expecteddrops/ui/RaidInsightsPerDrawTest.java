@@ -60,7 +60,7 @@ public class RaidInsightsPerDrawTest
 	{
 		RaidSettings raids = raid -> 0.035;
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> raids, s -> -1, () -> { },
-			s -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, gp, false, false, false, true));
+			s -> 1_000_000L, () -> new ViewOptions(ItemView.TARGET_BARS, gp, false, false, true));
 		panel.setSize(225, 6000);
 		return panel;
 	}

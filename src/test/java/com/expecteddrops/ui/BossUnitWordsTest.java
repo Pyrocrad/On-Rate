@@ -49,7 +49,7 @@ public class BossUnitWordsTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			ExpectedDropsPanel p = new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { },
-				name -> 0L, () -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, false, true));
+				name -> 0L, () -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, true));
 			p.onActivate();
 			p.showBoss(boss);
 			texts(p, out);

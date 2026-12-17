@@ -47,11 +47,6 @@ public final class Palette
 		return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 	}
 
-	public static void setColourBlind(boolean on)
-	{
-		colourBlind = on;
-	}
-
 	/**
 	 * Picks the colours for dry to spooned. The ready-made sets keep spooned green (the
 	 * colour-blind one has its own blue); Custom takes the player's dry and on rate colours.

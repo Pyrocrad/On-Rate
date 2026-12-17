@@ -503,6 +503,10 @@ public class ExpectedDropsPanel extends PluginPanel
 	};
 	/** Under an "On rate" verdict: one notable fact (the driest or luckiest item), or hidden. */
 	private final JLabel notableLabel = new JLabel();
+	private final JLabel streakLabel = new JLabel();
+	/** The opened item row ("boss/item") and whether Not judged yet is open: not saved. */
+	private String openItem;
+	private boolean notJudgedOpen;
 	/** Account overview: how long ago the last unique was ("Last unique 12 days ago: ..."). */
 	private final JLabel lastUniqueLabel = new JLabel();
 	private final VerdictTile uniquesTile = new VerdictTile("UNIQUES");
@@ -738,6 +742,11 @@ public class ExpectedDropsPanel extends PluginPanel
 		maxHeight(header, 36);
 		top.add(header);
 		gapS(top);
+		small(streakLabel);
+		gray(streakLabel);
+		left(streakLabel);
+		hide(streakLabel);
+		top.add(streakLabel);
 
 		verdictLabel.setFont(FontManager.getRunescapeBoldFont().deriveFont(Font.PLAIN, 24f));
 		left(verdictLabel);
@@ -1536,7 +1545,6 @@ public class ExpectedDropsPanel extends PluginPanel
 
 		String bossName = selectedPage();
 		ViewOptions o = options.get();
-		Palette.setColourBlind(o.isColourBlind());
 		rowsPanel.removeAll();
 		styleTabs();
 		boolean account = ACCOUNT.equals(bossName);
@@ -1983,6 +1991,15 @@ public class ExpectedDropsPanel extends PluginPanel
 		logBox.removeAll();
 		verdictLabel.setVisible(!tiles);
 		summaryLabel.setVisible(!tiles);
+		// the dry streak since the last unique, once it is a full drop rate long
+		String streak = any == null ? "-" : streakText(any);
+		streakLabel.setVisible(bossPage && tiles && !early && !"-".equals(streak) && any.getStreakMultiple() >= 1);
+		if (streakLabel.isVisible())
+		{
+			streakLabel.setText(Theme.wrap(fmt("Dry streak: %s%,d %s since your last %s, <font color='%s'>%s</font> the rate", any.isStreakExact() ? "" : "at least ", any.getStreak(),
+				unitsOf(selectedPage()), what.substring(0, what.length() - 1), Theme.hex(streakColor(any)), streak), Theme.TEXT_WIDTH));
+			streakLabel.setBorder(new EmptyBorder(0, 0, Theme.S, 0));
+		}
 		if (!tiles)
 		{
 			return;
@@ -2451,40 +2468,42 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** One quiet line under the bosses: bosses with too few kills to list (hover for which). */
 	private void addAccountFootnote(AccountStats account, List<String> hidden, List<String> unsynced)
 	{
-		List<String> parts = new ArrayList<>();
-		StringBuilder tip = new StringBuilder("<html><body style='width: " + Theme.TIP_WIDE + "px'>");
-		if (!unsynced.isEmpty())
-		{
-			parts.add(fmt("%d boss%s not loaded yet", unsynced.size(), unsynced.size() == 1 ? "" : "es"));
-			tip.append("<b>Not loaded yet</b>, so not counted: ").append(String.join(", ", unsynced))
-				.append(". On Rate knows the kill count but not your drops from before; open their collection log page once.<br><br>");
-		}
-		List<String> ranged = new ArrayList<>(tracker.bossesToAsk());
-		ranged.removeAll(unsynced);
-		if (!ranged.isEmpty())
-		{
-			parts.add(fmt("%d boss%s with a question", ranged.size(), ranged.size() == 1 ? "" : "es"));
-			tip.append("<b>With a question</b>: ").append(String.join(", ", ranged))
-				.append(". Fill in the orange box on the boss's page. Until then the drop it asks about doesn't count here, "
-					+ "or the whole boss when it asks for your teams.<br><br>");
-		}
-		if (!hidden.isEmpty())
-		{
-			Collections.sort(hidden);
-			parts.add(fmt("+ %d boss%s too early to list", hidden.size(), hidden.size() == 1 ? "" : "es"));
-			tip.append("<b>Too early to judge</b> (under 0.05 uniques expected), so not listed: ")
-				.append(String.join(", ", hidden)).append(". They still count in your account total.");
-		}
-		if (parts.isEmpty())
+		// boss -> why it has no verdict in the list; a click opens its page
+		Map<String, String> why = new TreeMap<>();
+		hidden.forEach(b -> why.put(b, "too early"));
+		tracker.bossesToAsk().forEach(b -> why.put(b, "has a question"));
+		// a boss with a range verdict in the list is judged, question or not
+		account.getRows().forEach(r -> why.remove(r.getLabel()));
+		unsynced.forEach(b -> why.put(b, "log page not opened"));
+		if (why.isEmpty())
 		{
 			return;
 		}
 		gapS(rowsPanel);
-		JLabel line = smallLabel(Theme.wrap(String.join(" \u00b7 ", parts), Theme.TEXT_WIDTH),
-			ColorScheme.LIGHT_GRAY_COLOR);
-		left(line);
-		line.setToolTipText(tip.append("</body></html>").toString());
-		rowsPanel.add(line);
+		JLabel title = smallLabel((notJudgedOpen ? "\u25be" : "\u25b8") + " NOT JUDGED YET (" + why.size() + ")", Theme.TEXT_MUTED);
+		brightenOnHover(title);
+		left(title);
+		hand(title);
+		title.setToolTipText(Theme.wrap("Bosses without a verdict here. Too early: under 0.05 uniques expected, still counted in your account total. "
+			+ "Log page not opened: open it once in your collection log. Has a question: fill in the orange box on its page. "
+			+ "Click a boss to open it.", Theme.TIP_SHORT));
+		onClick(title, () ->
+		{
+			notJudgedOpen = !notJudgedOpen;
+			refresh();
+		});
+		rowsPanel.add(title);
+		if (notJudgedOpen)
+		{
+			why.forEach((boss, reason) ->
+			{
+				JLabel line = smallLabel(Theme.wrap(boss + " \u00b7 " + reason, Theme.TEXT_WIDTH), ColorScheme.LIGHT_GRAY_COLOR);
+				left(line);
+				line.setBorder(new EmptyBorder(Theme.HAIR, Theme.M, Theme.HAIR, 0));
+				link(line, () -> showBoss(boss), ColorScheme.LIGHT_GRAY_COLOR, Color.WHITE);
+				rowsPanel.add(line);
+			});
+		}
 	}
 
 	/** A gap in drop rates as a colour: well under the rate is lucky, well over it is dry. */
@@ -5411,7 +5430,7 @@ public class ExpectedDropsPanel extends PluginPanel
 			else
 			{
 				hair(rowsPanel);
-				rowsPanel.add(withSplitMenu(targetRow(row, tip), pool));
+				rowsPanel.add(withSplitMenu(targetRow(row, tip, null), pool));
 			}
 			if (pool.isSplitNeedsAnswer() && splitMenu)
 			{
@@ -6055,7 +6074,19 @@ public class ExpectedDropsPanel extends PluginPanel
 					{
 						hair(rowsPanel);
 					}
-					rowsPanel.add(withLeaveOutMenu(targetRow(all.get(i), itemTooltip(all.get(i), stats, unit)), bossName, all.get(i), false));
+					RowStats r = all.get(i);
+					String tip = itemTooltip(r, stats, unit);
+					String key = bossName + "/" + r.getLabel();
+					boolean open = key.equals(openItem);
+					rowsPanel.add(withLeaveOutMenu(targetRow(r, open ? null : tip, () ->
+					{
+						openItem = open ? null : key;
+						refresh();
+					}), bossName, r, false));
+					if (open)
+					{
+						rowsPanel.add(itemDetail(r, tip));
+					}
 				}
 		}
 		for (RowStats r : waiting)
@@ -6841,7 +6872,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/** Item row: name and "got / expected" on top, a bar with the expected marker below. */
-	private JPanel targetRow(RowStats r, String tip)
+	private JPanel targetRow(RowStats r, String tip, Runnable onClick)
 	{
 		// nothing expected yet and none got: the row stays, but quietly, so the rows with something to read stand out
 		boolean quiet = Texts.isQuiet(r);
@@ -6893,8 +6924,26 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		panel.add(bar, BorderLayout.SOUTH);
 		fullWidth(panel);
-		setTip(panel, tip, null);
+		setTip(panel, tip, onClick, true);
 		return Card.row(panel);
+	}
+
+	/** An opened item row: its hover at panel width, then where you stand among typical players ({@link DropChart}). */
+	private JPanel itemDetail(RowStats r, String tip)
+	{
+		JPanel p = stack();
+		p.setOpaque(true);
+		p.setBackground(Theme.TRACK_DARK);
+		p.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.M, Theme.S));
+		left(p);
+		// the hover's text at panel width; its labels may wrap too, so a long value keeps its room
+		p.add(smallLabel(tip.replaceFirst("width: \\d+px", "width: 158px").replace("<td nowrap ", "<td "), Theme.TEXT));
+		if (!r.isComplete() && !r.isAny() && r.getUncappedExpected() > 0)
+		{
+			p.add(Box.createVerticalStrut(Theme.M));
+			p.add(new DropChart(r.getReceived() > 0 ? r.getExpected() : r.getUncappedExpected(), r.getReceived(), luckColor(r.getLuck())));
+		}
+		return p;
 	}
 
 	/**

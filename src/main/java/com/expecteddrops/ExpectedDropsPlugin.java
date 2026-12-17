@@ -413,7 +413,7 @@ public class ExpectedDropsPlugin extends Plugin
 	{
 		Palette.setScheme(config.luckColours(), config.dryColour(), config.onRateColour());
 		return new ViewOptions(config.itemView(), config.showGeValue(), config.showLuckGraph(),
-			config.showTrip(), config.luckColours() == LuckColours.COLOUR_BLIND, config.showTopItems());
+			config.showTrip(), config.showTopItems());
 	}
 
 	/** The player's raid, team and duo settings, as the numbers the drop maths needs. */

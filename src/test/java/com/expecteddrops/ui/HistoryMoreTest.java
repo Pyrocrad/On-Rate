@@ -51,7 +51,7 @@ public class HistoryMoreTest
 	{
 		RaidSettings raids = raid -> 0.035;
 		ExpectedDropsPanel panel = new ExpectedDropsPanel(tracker, null, () -> raids, s -> -1, () -> { },
-			s -> 0L, () -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, false, true));
+			s -> 0L, () -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, true));
 		panel.setSize(225, 20000);
 		set(panel, "historyOpen", true);
 		return panel;

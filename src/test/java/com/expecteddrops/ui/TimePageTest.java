@@ -50,7 +50,7 @@ public class TimePageTest
 	private static ExpectedDropsPanel panel(Tracker tracker)
 	{
 		return new ExpectedDropsPanel(tracker, null, () -> RAIDS, s -> -1, () -> { }, name -> 0L,
-			() -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, false, true));
+			() -> new ViewOptions(ItemView.TARGET_BARS, false, false, false, true));
 	}
 
 	@SuppressWarnings("unchecked")

@@ -7,6 +7,9 @@ Updates come through the Plugin Hub. Each heading is the date of that update; **
 *Added*
 - **Green log:** a line under the verdict tiles, on the account overview and on boss pages: how many different items you have at least one of, and how lucky that is for your kill count, in the tiles' words and colours (for example "Green log 4 / 7 · On rate", or **Done**). Extra copies don't count. On a boss page, items other bosses drop too (onyx, visage) are not counted; on the account they count once, when On Rate knows every kill count. Hover it for you against the average player and, on a boss page, the kills the average player needs for every item counted there ("Whole log, on average: 10,994 kills", what TempleOSRS calls EKC; it can differ from theirs because left-out and shared items aren't in it).
 - **What's left, under the Green log line:** click the line on a boss page to open the forecast right there: what you're missing and how many more kills (or raids) until 50% and 90% of players would have it all, in hours too. It replaces the folded UNIQUES FORECAST and RAIDS LEFT FOR THE LOG sections under History and the "Rest of the log, 50% chance" line among the facts. The numbers are the same.
+- **Open an item:** click an item on a boss page (bars view) to open what its hover says right under it, at panel width, so you can read it at leisure. Under it a small picture: for an item you have, how many typical players have 0, 1, 2, 3 or 4+ at your kill count, your bar outlined; for one you don't, the chance of having one against how many drop rates you've done, with lines at 50% and 90% and a dot where you are. Click it again to close it.
+- **Dry streak under the boss name:** once your wait since the last unique is a full drop rate or longer, a line under the boss says how long ("Dry streak: 187 kills since your last unique, 1.3x the rate").
+- **Not judged yet:** the grey line under the account's boss list is now a folded **NOT JUDGED YET** list. Open it to see each boss without a verdict and why (too early, log page not opened, has a question); click one to open it.
 
 *Removed*
 - **One-time cards:** the *New in On Rate* notice about the Time page and the one-time offer to turn on the in-game overlay are gone.
@@ -37,6 +40,7 @@ Updates come through the Plugin Hub. Each heading is the date of that update; **
 - **Archivist's folio:** it doesn't drop when you already own one (OSRS Wiki), so once you have it the row says you have it instead of expecting one every 15 raids. The rate before your first is unchanged.
 - **Cut-off notes:** the notes on the Single drops page and the Time page are no longer wider than the panel, so their last words are not cut off.
 *Easier to read*
+- **Verdict tiles line up:** when one tile's verdict takes two lines ("Extremely spooned"), the numbers in both tiles stay on the same line.
 - **Bars with tabs, first row:** on the Expected tab the Any unique row (and the account total) now says "6.85 expected by now" instead of a bar with "84.6%" and the count rounded down to 6, which read like a chance. The item rows and the Received tab are unchanged.
 - **Luck text contrast:** verdict words, luck percentages and pill text in the dry colours (Classic, Purple, Colour-blind and the others) are lifted a little toward white where needed so they stay readable on the dark panel. The luck colours of bars, dots and graphs are unchanged. The search box hint is lighter too.
 

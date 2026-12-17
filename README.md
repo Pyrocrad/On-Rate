@@ -68,17 +68,15 @@ The **?** at the top of the panel explains what you're looking at.
 - Items several bosses drop (dragon pickaxe, godsword shards, Virtus, onyx...) are judged on all those bosses' kills together, under **Shared with other bosses** on each boss page. Know where yours came from? **Right-click one to move it to each boss separately:** drops On Rate sees go to the boss that dropped them, and you say where the older ones came from (a visage from a regular dragon can count for no boss at all).
 - **Drops from before On Rate:** On Rate only sees drops that happen while it runs, so older ones have no known wait. If you remember the kill count, right-click the item (one you have) on its boss page and choose **I got this at kill...** (or *raid*, *delve*...), then type the count. It is added to the boss's History without a date and your dry streak counts from it. Open **Items > Single drops** on the account overview to see how lucky or dry that single drop was. Your unique counts and expected don't change. With several copies it asks if this was your first one; on pages with several modes or bosses (Chambers normal or Challenge Mode, Callisto or Artio...) it asks which one first.
 - Pets and Royal Titans prayer scrolls count once, like in the collection log.
-- Raids without points (everything from before you installed On Rate) use an average purple chance, which you can change under **Raid purple chances** in the settings.
-- If you also use the **Raid Data Tracker** plugin, On Rate can read your raids from it: their times, points, team size and raid level, so the raid pages use your whole raid history. Pick its folder under Raids in the settings; the choice is not kept, so do it again each time RuneLite starts. See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#the-time-page).
 - Raids without points (everything from before you installed On Rate) use an average purple chance, which you can change under **Raid purple chances** in On Rate's settings (the two team sizes are under **Raids**).
-- If you also use the **Raid Data Tracker** plugin, On Rate can read your raids from it: their times, points, team size and raid level, so the raid pages use your whole raid history. See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#the-time-page).
+- If you also use the **Raid Data Tracker** plugin, On Rate can read your raids from it: their times, points, team size and raid level, so the raid pages use your whole raid history. Pick its folder under Raids in the settings; the choice is not kept, so do it again each time RuneLite starts. See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#the-time-page).
 
 Every part of the panel, every setting and every assumption is explained in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## If something looks off
 
 - **A boss says *Not synced*:** open that boss's page in your collection log. The line at the top of the panel lists the bosses you killed that aren't loaded yet.
-- **A boss page says *Too early*:** less than half a unique is expected so far, and a few kills can't tell dry from lucky. It becomes a verdict as kills add up. The trip card and the overlay say it under 0.05 of a unique expected.
+- **A boss page says *Too early*:** less than half a unique is expected so far, and a few kills can't tell dry from lucky. It becomes a verdict as kills add up. The trip card says it under 0.05 of a unique expected.
 - **Everything looks dry:** the rates are solo base rates without boosts (see *Straight about the maths*). Raids from before you installed On Rate use an average purple chance, which you can change in the settings.
 - **Nex, Yama, Royal Titans or other team bosses look wrong:** check the **Team bosses** settings. Royal Titans and Yama count as duo by default.
 - **A drop rate looks wrong:** see Feedback below.

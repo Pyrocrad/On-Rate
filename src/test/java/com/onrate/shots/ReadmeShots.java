@@ -678,7 +678,7 @@ public class ReadmeShots
 		ExpectedDropsPanel[] out = new ExpectedDropsPanel[1];
 		onSwing(() ->
 		{
-			ViewOptions options = new ViewOptions(view, true, true, false, false, true);
+			ViewOptions options = new ViewOptions(view, true, true, false, true);
 			out[0] = new ExpectedDropsPanel(tracker, items, () -> RAID_SETTINGS, (ToIntFunction<String>) ReadmeShots::idFor, () ->
 			{
 			}, (ToLongFunction<String>) ReadmeShots::price, () -> options);
