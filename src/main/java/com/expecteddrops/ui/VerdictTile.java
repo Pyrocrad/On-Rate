@@ -61,18 +61,25 @@ class VerdictTile extends JPanel
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
+		paintCard(graphics, getWidth(), getHeight(), accent);
+	}
+
+	/** The tiles' card, also under the Green log line: the edge is left out when {@code accent} is null. */
+	static void paintCard(Graphics graphics, int w, int h, Color accent)
+	{
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		int w = getWidth();
-		int h = getHeight();
 		g.setPaint(new GradientPaint(0, 0, Theme.SURFACE_RAISED, w, h, Theme.SURFACE));
 		g.fillRoundRect(0, 0, w - 1, h - 1, 8, 8);
 		g.setColor(Theme.OUTLINE);
 		g.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
-		// the coloured edge, clipped to the card's rounded corners
-		g.setClip(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, 8, 8));
-		g.setColor(accent);
-		g.fillRect(0, 0, w, 2);
+		if (accent != null)
+		{
+			// the coloured edge, clipped to the card's rounded corners
+			g.setClip(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, 8, 8));
+			g.setColor(accent);
+			g.fillRect(0, 0, w, 2);
+		}
 		g.dispose();
 	}
 

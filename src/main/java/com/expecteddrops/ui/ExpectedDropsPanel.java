@@ -221,13 +221,26 @@ public class ExpectedDropsPanel extends PluginPanel
 			.note(click ? "Click for what's left: how many more " + unit + " until 50% and 90% of players would have "
 				+ "it all. Each one is a fresh roll." : null)
 			.wide();
-		JPanel row = new JPanel(new BorderLayout(Theme.S, 0));
-		row.setBackground(Theme.SURFACE);
-		row.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.S, Theme.S));
+		// drawn like the verdict tiles above it: their card, grey key, small numbers and luck pill
+		JPanel row = new JPanel(new BorderLayout(Theme.S, 0))
+		{
+			@Override
+			protected void paintComponent(Graphics g)
+			{
+				VerdictTile.paintCard(g, getWidth(), getHeight(), null);
+			}
+		};
+		row.setOpaque(false);
+		row.setBorder(new EmptyBorder(Theme.S, Theme.M, Theme.S, Theme.S));
 		left(row);
-		row.add(rowLabel("Green log " + d.getReceived() + " / " + items.size() + (click ? logOpen ? " \u25be" : " \u25b8" : ""),
-			Theme.TEXT), BorderLayout.CENTER);
-		row.add(rowLabel(done ? "Done" : Verdict.labelOf(d.getLuck()), Palette.onRow(Palette.verdict(d.getLuck()).brighter())),
+		JPanel what = bar(Theme.S);
+		what.setOpaque(false);
+		JLabel key = smallLabel("GREEN LOG", Theme.TEXT_MUTED);
+		what.add(key, BorderLayout.WEST);
+		what.add(smallLabel(d.getReceived() + " / " + items.size() + (click ? logOpen ? " \u25be" : " \u25b8" : ""), Theme.TEXT),
+			BorderLayout.CENTER);
+		row.add(what, BorderLayout.CENTER);
+		row.add(new LuckPill(done ? "Done" : Verdict.labelOf(d.getLuck()), done ? Palette.good() : Palette.verdict(d.getLuck()), 0),
 			BorderLayout.EAST);
 		fullWidth(row);
 		setTip(row, tip, click ? () ->
@@ -504,8 +517,7 @@ public class ExpectedDropsPanel extends PluginPanel
 	/** Under an "On rate" verdict: one notable fact (the driest or luckiest item), or hidden. */
 	private final JLabel notableLabel = new JLabel();
 	private final JLabel streakLabel = new JLabel();
-	/** The opened item row ("boss/item") and whether Not judged yet is open: not saved. */
-	private String openItem;
+	/** Whether Not judged yet is open: not saved. */
 	private boolean notJudgedOpen;
 	/** Account overview: how long ago the last unique was ("Last unique 12 days ago: ..."). */
 	private final JLabel lastUniqueLabel = new JLabel();
@@ -6076,17 +6088,11 @@ public class ExpectedDropsPanel extends PluginPanel
 					}
 					RowStats r = all.get(i);
 					String tip = itemTooltip(r, stats, unit);
-					String key = bossName + "/" + r.getLabel();
-					boolean open = key.equals(openItem);
-					rowsPanel.add(withLeaveOutMenu(targetRow(r, open ? null : tip, () ->
-					{
-						openItem = open ? null : key;
-						refresh();
-					}), bossName, r, false));
-					if (open)
-					{
-						rowsPanel.add(itemDetail(r, tip));
-					}
+					// the hover ends with where you stand among typical players; the Any row's hover uses the engine's
+					// exact split (guaranteed drops, pets once), which this simple picture can't show
+					DropChart chart = r.isComplete() || r.isAny() || r.getUncappedExpected() <= 0 ? null
+						: new DropChart(r.getReceived() > 0 ? r.getExpected() : r.getUncappedExpected(), r.getReceived(), luckColor(r.getLuck()));
+					rowsPanel.add(withLeaveOutMenu(targetRow(r, tip, chart), bossName, r, false));
 				}
 		}
 		for (RowStats r : waiting)
@@ -6534,7 +6540,7 @@ public class ExpectedDropsPanel extends PluginPanel
 				}
 			}
 		});
-		if (c instanceof Container)
+		if (c instanceof Container && !(c instanceof JComponent && ((JComponent) c).getClientProperty(WHOLE_ROW_MOUSE) != null))
 		{
 			for (Component child : ((Container) c).getComponents())
 			{
@@ -6542,6 +6548,9 @@ public class ExpectedDropsPanel extends PluginPanel
 			}
 		}
 	}
+
+	/** Client property on a row that takes the mouse for all its parts (its hover draws more than text). */
+	private static final String WHOLE_ROW_MOUSE = "onrate.wholeRowMouse";
 
 	/**
 	 * The account overview's Sort row: the sort list shows on the Bosses tab; on the Items tab only the View
@@ -6872,11 +6881,18 @@ public class ExpectedDropsPanel extends PluginPanel
 	}
 
 	/** Item row: name and "got / expected" on top, a bar with the expected marker below. */
-	private JPanel targetRow(RowStats r, String tip, Runnable onClick)
+	private JPanel targetRow(RowStats r, String tip, DropChart chart)
 	{
 		// nothing expected yet and none got: the row stays, but quietly, so the rows with something to read stand out
 		boolean quiet = Texts.isQuiet(r);
-		JPanel panel = new JPanel(new BorderLayout(0, 2));
+		JPanel panel = chart == null ? new JPanel(new BorderLayout(0, 2)) : new JPanel(new BorderLayout(0, 2))
+		{
+			@Override
+			public JToolTip createToolTip()
+			{
+				return DropChart.tooltip(this, chart);
+			}
+		};
 		panel.setBackground(Theme.SURFACE);
 		panel.setBorder(new EmptyBorder(Theme.HAIR, Theme.S, quiet ? Theme.HAIR : Theme.S, Theme.S));
 		left(panel);
@@ -6924,26 +6940,17 @@ public class ExpectedDropsPanel extends PluginPanel
 		}
 		panel.add(bar, BorderLayout.SOUTH);
 		fullWidth(panel);
-		setTip(panel, tip, onClick, true);
-		return Card.row(panel);
-	}
-
-	/** An opened item row: its hover at panel width, then where you stand among typical players ({@link DropChart}). */
-	private JPanel itemDetail(RowStats r, String tip)
-	{
-		JPanel p = stack();
-		p.setOpaque(true);
-		p.setBackground(Theme.TRACK_DARK);
-		p.setBorder(new EmptyBorder(Theme.S, Theme.S, Theme.M, Theme.S));
-		left(p);
-		// the hover's text at panel width; its labels may wrap too, so a long value keeps its room
-		p.add(smallLabel(tip.replaceFirst("width: \\d+px", "width: 158px").replace("<td nowrap ", "<td "), Theme.TEXT));
-		if (!r.isComplete() && !r.isAny() && r.getUncappedExpected() > 0)
+		if (chart == null)
 		{
-			p.add(Box.createVerticalStrut(Theme.M));
-			p.add(new DropChart(r.getReceived() > 0 ? r.getExpected() : r.getUncappedExpected(), r.getReceived(), luckColor(r.getLuck())));
+			setTip(panel, tip, null);
 		}
-		return p;
+		else
+		{
+			// only the row has the hover (its parts don't), so the chart shows over the whole row
+			panel.setToolTipText(tip);
+			panel.putClientProperty(WHOLE_ROW_MOUSE, Boolean.TRUE);
+		}
+		return Card.row(panel);
 	}
 
 	/**

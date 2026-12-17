@@ -1,6 +1,7 @@
 package com.expecteddrops.ui;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
@@ -80,17 +81,50 @@ public class OpenedRowsTest
 		assertTrue(shows(panel, "Dry streak: 2,000 kills since your last unique"));
 	}
 
+	/** The component whose hover has this title. */
+	private static javax.swing.JComponent hoverOf(Component c, String title)
+	{
+		if (c instanceof javax.swing.JComponent && String.valueOf(((javax.swing.JComponent) c).getToolTipText()).contains("<b>" + title + "</b>"))
+		{
+			return (javax.swing.JComponent) c;
+		}
+		if (c instanceof Container)
+		{
+			for (Component child : ((Container) c).getComponents())
+			{
+				javax.swing.JComponent found = hoverOf(child, title);
+				if (found != null)
+				{
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
 	@Test
-	public void aClickedRowOpensItsDetailsAndChart() throws Exception
+	public void anItemsHoverEndsWithItsChart() throws Exception
 	{
 		ExpectedDropsPanel panel = panel();
 		panel.showBoss("Zulrah");
 		panel.refresh();
 		assertFalse(shows(panel, null));
-		set(panel, "openItem", "Zulrah/Tanzanite fang");
-		panel.refresh();
-		assertTrue(shows(panel, null));
-		assertTrue(shows(panel, "Drop rate"));
+		javax.swing.JComponent row = hoverOf(panel, "Tanzanite fang");
+		javax.swing.JToolTip tip = row.createToolTip();
+		tip.setTipText(row.getToolTipText());
+		assertTrue(shows(tip, null));
+		assertTrue(shows(tip, "Drop rate"));
+		// the row's parts have no hover of their own, so the row's shows over all of it
+		for (Component part : row.getComponents())
+		{
+			assertNull(((javax.swing.JComponent) part).getToolTipText());
+		}
+		// the Any row has no chart: its hover uses the engine's exact split
+		javax.swing.JComponent any = hoverOf(panel, "Any unique");
+		if (any != null)
+		{
+			assertFalse(shows(any.createToolTip(), null));
+		}
 	}
 
 	@Test

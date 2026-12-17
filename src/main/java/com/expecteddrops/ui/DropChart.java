@@ -1,16 +1,19 @@
 package com.expecteddrops.ui;
 
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JToolTip;
 import net.runelite.client.ui.FontManager;
 
 /**
- * The picture in an opened item row. With copies: how many typical players have about as many as you at this
+ * The picture at the bottom of an item row's hover. With copies: how many typical players have about as many as you at this
  * kill count (Poisson, five bars around the expected count), your bar outlined. Without: the chance of at least one against how many drop rates
  * you've done (1 - e^-x), a dot where you are and lines at 50% and 90%.
  */
@@ -59,6 +62,37 @@ class DropChart extends JComponent
 		return out;
 	}
 
+	/**
+	 * A tooltip for {@code owner}: its usual text, with {@code chart} under it. Swing draws a tooltip's text
+	 * itself, so the text goes in a label and the tooltip keeps only its background and border.
+	 */
+	static JToolTip tooltip(JComponent owner, DropChart chart)
+	{
+		JLabel text = new JLabel();
+		JToolTip tip = new JToolTip()
+		{
+			@Override
+			public void setTipText(String tipText)
+			{
+				text.setText(tipText);
+				text.setFont(getFont());
+				text.setForeground(getForeground());
+				super.setTipText(null);
+			}
+
+			@Override
+			public Dimension getPreferredSize()
+			{
+				return getLayout().preferredLayoutSize(this);
+			}
+		};
+		tip.setComponent(owner);
+		tip.setLayout(new BorderLayout(0, 6));
+		tip.add(text, BorderLayout.CENTER);
+		tip.add(chart, BorderLayout.SOUTH);
+		return tip;
+	}
+
 	@Override
 	protected void paintComponent(Graphics graphics)
 	{
@@ -100,11 +134,12 @@ class DropChart extends JComponent
 		else
 		{
 			double span = Math.max(3, expected * 1.25);
-			g.setColor(Theme.DIVIDER);
 			for (double c : new double[]{0.5, 0.9})
 			{
 				int y = base - (int) Math.round((base - top) * c);
+				g.setColor(Theme.OUTLINE);
 				g.drawLine(0, y, w, y);
+				g.setColor(Theme.TEXT_MUTED);
 				g.drawString(Math.round(c * 100) + "%", 0, y - 1);
 			}
 			g.setColor(Theme.TEXT_MUTED);

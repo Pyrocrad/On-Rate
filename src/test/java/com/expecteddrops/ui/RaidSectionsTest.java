@@ -203,7 +203,7 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		// the forecast opens under the Green log line
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(labels.contains("Missing") && labels.contains("12 uniques + pet"));
 		// the table: 50% and 90% columns, raids then hours
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
@@ -225,7 +225,7 @@ public class RaidSectionsTest
 		panel.refresh();
 		// not synced: no verdict, so no Green log line and no forecast
 		List<String> labels = labels(panel);
-		assertFalse(any(labels, "Green log"));
+		assertFalse(any(labels, "GREEN LOG"));
 		assertFalse(labels.contains("50% chance"));
 	}
 
@@ -250,7 +250,7 @@ public class RaidSectionsTest
 		panel.showBoss("Giant Mole");
 		panel.refresh();
 		List<String> labels = labels(panel);
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(labels.contains("Missing") && labels.contains("1 unique + pet"));
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
 		assertTrue(labels.contains("Immaculate mole skin") && labels.contains("With the pet"));
@@ -264,7 +264,7 @@ public class RaidSectionsTest
 		panel.showBoss("Giant Mole");
 		panel.refresh();
 		List<String> labels = labels(panel);
-		assertFalse(any(labels, "Green log"));
+		assertFalse(any(labels, "GREEN LOG"));
 		assertFalse(labels.contains("50% chance"));
 	}
 
@@ -319,7 +319,7 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "HISTORY"));
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(labels.contains("50% chance"));
 	}
 
@@ -339,14 +339,14 @@ public class RaidSectionsTest
 		panel.refresh();
 		List<String> labels = labels(panel);
 		assertTrue(any(labels, "HISTORY"));
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 	}
 
 	@Test
 	public void aCleanBossHasNoFootnote() throws Exception
 	{
 		List<String> labels = open(synced("Zulrah", "Zulrah kills: 300"), "Zulrah");
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(labels.contains("50% chance") && labels.contains("90% chance"));
 		assertFalse(any(labels, "average share or estimate"));
 	}
@@ -356,7 +356,7 @@ public class RaidSectionsTest
 	{
 		// (Nex waits for its team-size answer before it has a verdict and this line)
 		List<String> labels = open(synced("Yama", "Yama kills: 50"), "Yama");
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(any(labels, "average share or estimate"));
 	}
 
@@ -371,7 +371,7 @@ public class RaidSectionsTest
 	public void vorkathForecastsTheRealRollsAndLeavesTheHeadOut() throws Exception
 	{
 		List<String> labels = open(synced("Vorkath", "Vorkath kills: 120"), "Vorkath");
-		assertTrue(any(labels, "Green log") && any(labels, "\u25be"));
+		assertTrue(any(labels, "GREEN LOG") && any(labels, "\u25be"));
 		assertTrue(any(labels, "Vorkath's head is guaranteed at kill 50 and is not part of this table"));
 		assertTrue(labels.contains("50% chance"));
 	}
