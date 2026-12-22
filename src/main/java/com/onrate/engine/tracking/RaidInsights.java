@@ -363,7 +363,7 @@ public final class RaidInsights
 				recent.timedChance += chance;
 				recent.timedMillis += r.durationMillis;
 			}
-			addItems(boss, part, r, chance, recent);
+			addItems(boss, part, r, chance, recent, true);
 		}
 		return recent.raids == 0 ? null : recent;
 	}
@@ -456,7 +456,7 @@ public final class RaidInsights
 			s.raids++;
 			s.chanceSum += chance;
 			s.gpSum += gp;
-			addItems(boss, part, r, chance, s);
+			addItems(boss, part, r, chance, s, false);
 			if (r.durationMillis > 0)
 			{
 				s.timed++;
@@ -533,12 +533,15 @@ public final class RaidInsights
 		}
 	}
 
-	/** Adds what one raid should give of each item from the purple (the pet too) to its setup. */
-	private static void addItems(BossDefinition boss, BossPart part, RaidRecord r, double chance, Setup s)
+	/**
+	 * Adds what one raid should give of each item from the purple (the pet too) to its setup. {@code flatPet} also
+	 * adds a pet with its own roll (Lil' zik, Orion): the log forecast needs it, but no setup changes its chance.
+	 */
+	private static void addItems(BossDefinition boss, BossPart part, RaidRecord r, double chance, Setup s, boolean flatPet)
 	{
 		for (DropDefinition drop : boss.getDrops())
 		{
-			if (!RateModel.fromPurple(part, drop))
+			if (!RateModel.fromPurple(part, drop) && !(flatPet && drop.isPet()))
 			{
 				continue;
 			}

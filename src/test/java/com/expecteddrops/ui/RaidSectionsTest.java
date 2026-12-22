@@ -211,6 +211,65 @@ public class RaidSectionsTest
 		assertTrue(any(labels, " h \u00b7 ~raid "));
 	}
 
+	/** The forecast of a raid page with every item except the pet, and its hovers. */
+	private static void assertOnlyThePetIsLeft(Tracker tracker, String raid, String petRate) throws Exception
+	{
+		ExpectedDropsPanel panel = panel(tracker, false);
+		set(panel, "logOpen", true);
+		panel.showBoss(raid);
+		panel.refresh();
+		List<String> labels = labels(panel);
+		assertFalse(any(labels, "You have every unique and the pet"));
+		assertTrue(labels.contains("WHAT'S LEFT \u00b7 1 MISSING") && labels.contains("The pet"));
+		StringBuilder tips = new StringBuilder();
+		tips(panel, tips);
+		assertTrue(tips.toString().contains(petRate));
+	}
+
+	private static Tracker allButThePet(String raid, String... lines) throws Exception
+	{
+		Tracker tracker = tracker();
+		java.util.Map<String, Integer> page = new java.util.LinkedHashMap<>();
+		for (com.onrate.engine.data.DropDefinition d : tracker.getCatalog().byName(raid).getDrops())
+		{
+			page.put(d.getName(), d.isPet() ? 0 : 4);
+		}
+		tracker.onClogPage(raid, java.util.Arrays.asList(lines), page);
+		return tracker;
+	}
+
+	@Test
+	public void aPetWithItsOwnRollIsStillLeftWithoutRecordedRaids() throws Exception
+	{
+		assertOnlyThePetIsLeft(allButThePet("The Fractured Archive", "Fractured Archive completions: 100"),
+			"The Fractured Archive", "1 in 750");
+		assertOnlyThePetIsLeft(allButThePet("Theatre of Blood", "Theatre of Blood completions: 100"),
+			"Theatre of Blood", "1 in 650");
+	}
+
+	@Test
+	public void aPetWithItsOwnRollIsStillLeftWithRecordedRaids() throws Exception
+	{
+		Tracker tfa = allButThePet("The Fractured Archive", "Fractured Archive completions: 100");
+		tfa.onRaidRecord(RaidRecord.fractured(2, 0, 0.5), now);
+		tfa.onChatMessage("Your completed Fractured Archive count is: <col=ff0000>101</col>.", now + 1000);
+		assertTrue(tfa.raidInsights("The Fractured Archive", null).getRecent() != null);
+		assertOnlyThePetIsLeft(tfa, "The Fractured Archive", "1 in 750");
+
+		// a normal and a Hard Mode raid: the average of 1/650 and 1/500
+		Tracker tob = allButThePet("Theatre of Blood", "Theatre of Blood completions: 100");
+		tob.onRaidRecord(RaidRecord.tob(4, 0, 0, null), now);
+		tob.onChatMessage("Your completed Theatre of Blood count is: <col=ff0000>101</col>.", now + 1000);
+		tob.onRaidRecord(RaidRecord.tob(4, 0, 0, null), now + 3_600_000);
+		tob.onChatMessage("Your completed Theatre of Blood: Hard Mode count is: <col=ff0000>1</col>.", now + 3_601_000);
+		RaidInsights insights = tob.raidInsights("Theatre of Blood", null);
+		assertEquals(2, insights.getRecent().getRaids());
+		assertEquals((1 / 650.0 + 1 / 500.0) / 2, insights.getRecent().getItemPerRaid("Lil' zik"), 1e-12);
+		// no setup changes the pet's chance, so it stays off the setups
+		assertTrue(Double.isNaN(insights.getSetups().get(0).getItemPerRaid("Lil' zik")));
+		assertOnlyThePetIsLeft(tob, "Theatre of Blood", "1 in 565");
+	}
+
 	@Test
 	public void raidsLeftForTheLogWaitForTheLogPage() throws Exception
 	{

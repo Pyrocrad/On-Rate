@@ -3980,11 +3980,11 @@ public class ExpectedDropsPanel extends PluginPanel
 				continue;
 			}
 			double p = recent != null ? recent.getItemPerRaid(drop.getName())
-				: usual == null || !RateModel.fromPurplePublic(usual, drop) ? Double.NaN
+				: usual == null || !drop.isPet() && !RateModel.fromPurplePublic(usual, drop) ? Double.NaN
 				: RateModel.partRate(boss, usual, drop, raidSettings.get());
 			if (Double.isNaN(p))
 			{
-				// not from the purple (a flat roll like the Fractured Archive's folio): not part of this forecast
+				// an item not from the purple (a flat roll like the Fractured Archive's folio): not part of this forecast
 				continue;
 			}
 			if (drop.isPet())
